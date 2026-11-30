@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const compactMeta = value => {
-    const match = /(\\d+)\\s*карт\\D+(\\d+)\\s*\\/\\s*(\\d+)/i.exec(String(value || ''));
+    const match = /(\d+)\s*карт\D+(\d+)\s*\/\s*(\d+)/i.exec(String(value || ''));
     return match ? `🃏${match[1]} · 🐂${match[2]}/${match[3]}` : String(value || '');
   };
   if (typeof document === 'undefined') return;
