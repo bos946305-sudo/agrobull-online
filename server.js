@@ -225,6 +225,7 @@ function startRoomGame(room) {
 // Public entry point used by the unified ranked queue (no private Socket.IO listener calls).
 io.startCardsRoom = startRoomGame;
 require('./server-ranked')(io, { getRoomForSocket: roomFor, rooms, sendLobby });
+require('./server-tournament')(io, { getRoomForSocket: roomFor, rooms, sendLobby, leaveRoom: leaveCurrentRoom });
 require('./server-social')(io, { getRoomForSocket: roomFor, rooms, maxPlayers: MAX_PLAYERS });
 require('./server-voice')(io, { getRoomForSocket: roomFor });
 require('./server-specials')(io, { getRoomForSocket: roomFor, rooms, broadcastState, nextPlayerWithCards, playerById });
