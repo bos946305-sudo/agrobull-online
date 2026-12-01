@@ -214,7 +214,7 @@ function startRoomGame(room) {
   if (room.players.length < MIN_PLAYERS || !room.players.every(p => p.ready && p.connected)) return false;
   for (const p of room.players) { p.alive = true; p.rides = 0; p.fallAt = 2 + Math.floor(Math.random() * 4); p.abilityUsed = false; p.cursed = false; p.ab2 = null; p.fake = null; p.jam = null; }
   // Snapshot accounts once at match start; guest and bot matches stay unranked.
-  if (typeof io.prepareRankedRoom === 'function') io.prepareRankedRoom(room, 'cards');
+  if (!room.tournament && typeof io.prepareRankedRoom === 'function') io.prepareRankedRoom(room, 'cards');
   // A room can run only one mode at a time. Clear a finished dice match before cards start.
   room.dice = null;
   room.game = { gameId: id(), round: 0 };
