@@ -162,6 +162,7 @@
       html += '<p class="account-note">Без аккаунта можно играть как гость. Рейтинг, сохранённая статистика и таблица лидеров доступны после регистрации. Пароль хранится в виде защищённого хэша. Восстановления пароля пока нет: для этого нужна почта.</p>';
     } else {
       html += '<h1 style="font-size:29px">' + escapeHtml(account.name) + '</h1>';
+      html += '<div class="account-wallet"><span>🪙 '+Number(account.wallet?.coins||0)+'</span><span>💎 '+Number(account.wallet?.crystals||0)+'</span></div>';
       html += '<div class="account-stats"><span>Матчей: <b>' + account.games + '</b></span>' +
         '<span>Побед: <b>' + account.wins + '</b></span>' +
         '<span>Поражений: <b>' + account.losses + '</b></span>' +
@@ -285,6 +286,7 @@
     busy = false;
     message = data && data.message || 'Не удалось выполнить вход.';
     if (data && data.resume) {
+      account=null;window.AgroWallet?.clear();updateButton();
       token = '';
       try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
       tab = 'login';

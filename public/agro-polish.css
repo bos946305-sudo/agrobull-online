@@ -1,0 +1,41 @@
+/* Original copper-and-emerald visual treatment. Gameplay HUD IDs are preserved. */
+:root{--line:rgba(226,183,115,.32);--cream:#f3e8d6;--gold2:#f4d497}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #87d0c0;outline-offset:3px}
+.skinCard{position:relative;display:flex;flex-direction:column;text-align:left;min-width:0;gap:6px;border:1px solid #6e5540!important;background:linear-gradient(145deg,#28201b,#100f10)!important;border-radius:14px!important;overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s}
+.skinCard:not(:disabled):hover{transform:translateY(-2px);border-color:#d9b16c!important}
+.skinCard.selected{border-color:#6dc6ac!important;box-shadow:0 0 0 1px #6dc6ac55,inset 0 0 30px #3eb48e14!important}
+.skinCard:disabled{opacity:.62;cursor:not-allowed}
+.skinSwatch{position:relative;min-height:80px!important;overflow:hidden;display:grid;place-items:center;border-radius:9px!important;isolation:isolate}
+.skinSwatch::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,#ffffff0d 0 1px,transparent 1px 8px),radial-gradient(ellipse at 70% 20%,#f5e0b344,transparent 62%);z-index:-1}
+.skinEmblem{width:44px;height:44px;display:grid;place-items:center;border:1px solid #f2dfab99;transform:rotate(0);background:#14151740;box-shadow:inset 0 0 12px #fff1cc30;color:#f9e7b7;border-radius:50%;font:900 19px Georgia,serif;letter-spacing:-2px}
+.skinCard small{line-height:1.4;min-height:30px}
+.skinCard .buy{margin-top:auto;color:#f4d497!important;font-weight:800}
+.account-wallet{display:flex;justify-content:center;gap:12px;margin:10px 0}
+.account-wallet span{border:1px solid #a68b5866;background:#14181b;padding:8px 14px;border-radius:9px;color:#f6dc9d;font-weight:800}
+#garageView .skinGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bottom .action{min-height:44px}
+@media(max-width:600px){#garageView .skinGrid{grid-template-columns:repeat(2,minmax(0,1fr))}#moreTray{max-width:calc(100vw - 16px);max-height:65vh;overflow:auto}.skinSwatch{min-height:66px!important}}
+@media(prefers-reduced-motion:reduce){.skinCard,.playingcard{transition:none!important}#filmgrain{animation:none!important}}
+#homeView{width:min(790px,100%)!important;padding:clamp(15px,2.6vw,28px)!important}
+#garageView{width:min(940px,100%)!important}
+.heroSelect,.wardrobeLayout{display:grid;grid-template-columns:minmax(124px,200px) minmax(0,1fr);gap:16px;align-items:start}
+.characterPreview{position:relative;margin:0;border:1px solid #99774b90;border-radius:15px;background:linear-gradient(160deg,#233833,#101717);overflow:hidden}
+.characterPreview canvas{width:100%;height:auto;display:block;aspect-ratio:256/300}
+.characterPreview figcaption{line-height:1.25;padding:9px 8px;text-align:center;font-size:10px;font-weight:800;background:#111717;color:#eed3a0;min-height:36px}
+.heroSelect .chargrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start}
+.heroSelect .choice{min-height:93px;align-items:center}
+#homeView .intro{max-width:580px!important;margin:8px auto 13px!important}
+#homeView h1{font-size:clamp(40px,6vw,64px)!important;letter-spacing:clamp(3px,1vw,8px)!important}
+@media(max-width:600px){.heroSelect,.wardrobeLayout{grid-template-columns:minmax(90px,30%) minmax(0,1fr);gap:8px}.heroSelect .chargrid{grid-template-columns:1fr!important;gap:5px!important}.heroSelect .choice{min-height:46px;padding:5px!important}.heroSelect .choice .portrait{font-size:18px!important;min-width:27px!important}.heroSelect .choice small{font-size:9px!important}.wardrobeLayout{grid-template-columns:1fr}.wardrobeLayout .characterPreview{width:min(140px,50%);margin:0 auto}.characterPreview figcaption{font-size:9px;min-height:0}}
+@media(max-height:480px) and (orientation:landscape){
+ #topbar{padding:calc(env(safe-area-inset-top,0px) + 4px) 10px!important}
+ #topbar .brand{font-size:18px!important}
+ #topbar .brand small{display:none!important}
+ #topbar .topright{gap:6px!important}
+ #topbar .iconbtn,#moreBtn{width:34px!important;height:34px!important;font-size:15px!important}
+ #topbar .pill{padding:5px 8px!important;font-size:11px!important}
+ #moreTray{position:fixed;z-index:80;top:calc(env(safe-area-inset-top,0px) + 42px);right:10px;display:none;grid-template-columns:repeat(4,44px);gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#16110ff5;max-height:calc(100dvh - 54px);overflow:auto}
+ #moreTray.open{display:grid}
+ #moreTray .iconbtn{width:44px!important;height:44px!important;font-size:18px!important}
+}

@@ -23,7 +23,7 @@
   const lightningOverlay = document.createElement('div');
   lightningOverlay.id = 'agroLightning';
   document.body.appendChild(lightningOverlay);
-  if (scene && scene.fog) { scene.fog.density = Math.min(scene.fog.density || .004, .004); scene.fog.color.set(0x4b3528); } if (scene && scene.background && scene.background.isColor) scene.background.set(0x4b3528); scene.add(new THREE.AmbientLight(0xffe5c8,.42));
+  if (scene && scene.fog) { scene.fog.density = Math.min(scene.fog.density || .004, .004); scene.fog.color.set(0x4b3528); } if (scene && scene.background && scene.background.isColor) scene.background.set(0x4b3528); scene.add(new THREE.AmbientLight(0xffe5c8,.045));
 
   // Peek presentation and target selection are handled by the main 3D client.
   // Do not create the old 2D card fan or the duplicate dropdown here.
@@ -61,21 +61,21 @@
     [0xff3d81, [-6, 3, -3]], [0x19c3d6, [6, 3, -3]],
     [0xffb02e, [0, 6, 4]], [0x7a5cff, [0, 2.5, -9]]
   ];
-  const lights = typeof scene !== 'undefined' ? colorLights.map(([color, pos]) => {
-    const light = new THREE.PointLight(color, 22, 13, 2);
+  const lights = typeof scene !== 'undefined' ? colorLights.filter((_,i)=>!window.__agroLowPowerDevice||i<2).map(([color, pos]) => {
+    const light = new THREE.PointLight(color, .45, 11, 2);
     light.position.set(pos[0], pos[1], pos[2]);
     scene.add(light);
     return light;
   }) : [];
-  renderer.toneMappingExposure = 1.1;
+  // Exposure is owned by createRoom().
 
   renderer.render = function(sceneArg, cameraArg) {
     try {
       const now = performance.now();
-      lights.forEach((light, i) => light.intensity = 22 + 8 * Math.sin(now / 900 + i * 1.7));
+      lights.forEach((light, i) => light.intensity = .45 + .05 * Math.sin(now / 1500 + i * 1.7));
       const riding = cameraArg === camera && rodeomotion && rodeomotion.playerId === selfId && bullRig;
       if (riding) {
-        if (baseFov === null) baseFov = cameraArg.fov;
+        baseFov = window.AgroSettings?.getFov() ?? baseFov ?? cameraArg.fov;
         const t = (now - rodeomotion.start) / 1000;
         const wave = t * 7.5;
         const level = (typeof activeState !== 'undefined' && activeState && activeState.rodeo && activeState.rodeo.level) || 1;
@@ -103,7 +103,7 @@
           cameraArg.updateProjectionMatrix();
         }
       } else if (baseFov !== null && cameraArg === camera) {
-        cameraArg.fov = baseFov;
+        cameraArg.fov = window.AgroSettings?.getFov() ?? baseFov;
         baseFov = null;
         cameraArg.updateProjectionMatrix();
       }

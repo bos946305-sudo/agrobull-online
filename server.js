@@ -2,6 +2,7 @@
 
 const path = require('path');
 const crypto = require('crypto');
+const catalog=require('./public/agro-catalog');
 const http = require('http');
 const express = require('express');
 const { Server } = require('socket.io');
@@ -20,6 +21,20 @@ const { findBestQueueMatch, queueStatus } = require('./quick-matchmaking');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { serveClient: true, maxHttpBufferSize: 1e5, pingInterval: 10000, pingTimeout: 8000, cors: { origin: true, credentials: false } });
+// Each module attaches one connection listener; these are fixed at startup, not a leak.
+io.of('/').setMaxListeners(24);
+const objectEvents=new Set(['createRoom','joinRoom','quickPlay','rankedQueue','emote','tableGesture','playCards','useAbility','ability2','useCard','diceBid','pokerClaim','addBots','chat','setSettings','kick','rejoin','authRegister','authLogin','authResume','authLogout','walletAction','leaderboard','tournamentCreate','tournamentJoin','friendRequest','friendRespond','friendRemove','blockUser','unblockUser','reportUser','inviteFriend','inviteAccept','inviteDecline','voiceMute','voiceSignal']);
+io.use((socket,next)=>{
+  socket.use((packet,done)=>{
+    if(objectEvents.has(packet[0])&&packet.length>1&&packet[1]!==undefined&&typeof packet[1]!=='function'&&
+      (!packet[1]||typeof packet[1]!=='object'||Array.isArray(packet[1]))){
+      socket.emit('roomError',{message:'Некорректные данные запроса.'});
+      return done(new Error('invalid-payload'));
+    }
+    done();
+  });
+  next();
+});
 require('./server-accounts')(io, { rooms, sendLobby });
 require('./server-bots')(io, { getRoomForSocket: roomFor, maxPlayers: MAX_PLAYERS });
 require('./server-modes')(io, { getRoomForSocket: roomFor, maxPlayers: MAX_PLAYERS });
@@ -49,15 +64,15 @@ function safeText(value, fallback, max = 18) {
 }
 function profileFrom(data = {}) {
   const allowedCharacters = new Set(['walter', 'saul', 'jesse', 'gus']);
-  const allowedSkins = new Set(['classic', 'hazmat', 'lawyer', 'neon', 'copper', 'midnight']);
   const character = allowedCharacters.has(data.character) ? data.character : 'walter';
-  const skin = allowedSkins.has(data.skin) ? data.skin : 'classic';
+  const skin = catalog.get(data.skin) ? data.skin : 'classic';
   return { name: safeText(data.name, 'Игрок'), character, skin };
 }
 function profileForSocket(socket, data = {}) {
   const profile = profileFrom(data);
   const account = socket.data && socket.data.account;
-  if (account) profile.name = safeText(account.name, profile.name);
+  if (account) {profile.name=safeText(account.name,profile.name);profile.skin=catalog.equipped(profile.skin,account.wallet?.owned);}
+  else if(!socket.data?.isBot && catalog.get(profile.skin)?.currency==='crystals')profile.skin='classic';
   return {
     ...profile,
     accountId: account ? account.id : null,
@@ -212,7 +227,8 @@ function dealRound(room, afterId = null) {
 function startRoomGame(room) {
   if (!room || rooms.get(room.code) !== room || room.game) return false;
   if (room.players.length < MIN_PLAYERS || !room.players.every(p => p.ready && p.connected)) return false;
-  for (const p of room.players) { p.alive = true; p.rides = 0; p.fallAt = 2 + Math.floor(Math.random() * 4); p.abilityUsed = false; p.cursed = false; p.ab2 = null; p.fake = null; p.jam = null; }
+  const settings=io.settingsOf?.(room.code)||{fallMin:2,fallMax:5};
+  for (const p of room.players) { p.alive = true; p.rides = 0; p.fallAt = settings.fallMin+Math.floor(Math.random()*(settings.fallMax-settings.fallMin+1)); p.abilityUsed = false; p.cursed = false; p.ab2 = null; p.fake = null; p.jam = null; }
   // Snapshot accounts once at match start; guest and bot matches stay unranked.
   if (!room.tournament && typeof io.prepareRankedRoom === 'function') io.prepareRankedRoom(room, 'cards');
   // A room can run only one mode at a time. Clear a finished dice match before cards start.

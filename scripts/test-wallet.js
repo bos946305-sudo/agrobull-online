@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');
+const C=require('../public/agro-catalog');
+assert.equal(C.items.length,9);
+assert.equal(C.get('constructor'),null);
+assert.equal(C.get('__proto__'),null);
+assert.equal(C.equipped('royal',['classic']),'classic');
+assert.equal(C.equipped('royal',['royal']),'royal');
+assert.deepEqual(C.owned(['classic','classic','unknown','ivory']),['classic','ivory']);
+assert.equal(C.get('ivory').currency,'crystals');
+assert.equal(C.get('ivory').price,35);
+assert.deepEqual(C.reward(true),{coins:80,crystals:4});
+assert.deepEqual(C.reward(false),{coins:20,crystals:1});
+console.log('WALLET UNIT TESTS OK: catalog, canonical prices, skin ownership, reward amounts.');

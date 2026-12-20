@@ -28,7 +28,7 @@ module.exports = function attachRanked(io, ctx = {}) {
     ...(ctx.lockedEvents || [])
   ];
   const CHARS = ['walter', 'saul', 'jesse', 'gus'];
-  const SKINS = ['classic', 'hazmat', 'lawyer', 'neon', 'copper', 'midnight'];
+  const catalog = require('./public/agro-catalog');
   // Resolve the provider when it is used, not when this module is attached.
   // server-accounts may finish wiring io.rankedProvider after other modules attach.
   function getProvider() {
@@ -371,7 +371,7 @@ module.exports = function attachRanked(io, ctx = {}) {
         socket, accountId, mode, want, rating, since: Date.now(), ticket,
         name: String(name || data.name || 'Игрок').slice(0, 16),
         character: CHARS.includes(data.character) ? data.character : 'walter',
-        skin: SKINS.includes(data.skin) ? data.skin : 'classic'
+        skin: catalog.equipped(data.skin,socket.data.account?.wallet?.owned)
       };
       queue.push(entry);
       socket.emit(EV.status, {

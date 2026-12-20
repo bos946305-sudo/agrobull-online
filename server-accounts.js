@@ -1,6 +1,8 @@
 'use strict';
 
 const crypto = require('crypto');
+const catalog = require('./public/agro-catalog');
+const PROFILE_COLUMNS = 'id,name,ratings,rated,games,wins,losses,streak,best,coins,crystals,owned_skins,equipped_skin';
 const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 
@@ -28,6 +30,10 @@ const SCHEMA = [
   "  best INTEGER NOT NULL DEFAULT 0,",
   "  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()",
   ");",
+  "ALTER TABLE agro_accounts ADD COLUMN IF NOT EXISTS coins INTEGER NOT NULL DEFAULT 250 CHECK (coins >= 0);",
+  "ALTER TABLE agro_accounts ADD COLUMN IF NOT EXISTS crystals INTEGER NOT NULL DEFAULT 0 CHECK (crystals >= 0);",
+  "ALTER TABLE agro_accounts ADD COLUMN IF NOT EXISTS owned_skins JSONB NOT NULL DEFAULT '[\"classic\"]'::jsonb;",
+  "ALTER TABLE agro_accounts ADD COLUMN IF NOT EXISTS equipped_skin TEXT NOT NULL DEFAULT 'classic';",
   "CREATE INDEX IF NOT EXISTS agro_accounts_cards_rating_idx ON agro_accounts (((ratings ->> 'cards')::integer) DESC);",
   "CREATE INDEX IF NOT EXISTS agro_accounts_dice_rating_idx ON agro_accounts (((ratings ->> 'dice')::integer) DESC);",
   "CREATE INDEX IF NOT EXISTS agro_accounts_poker_rating_idx ON agro_accounts (((ratings ->> 'poker')::integer) DESC);",
@@ -72,7 +78,8 @@ const accountView = row => ({
   wins: Number(row.wins) || 0,
   losses: Number(row.losses) || 0,
   streak: Number(row.streak) || 0,
-  best: Number(row.best) || 0
+  best: Number(row.best) || 0,
+  wallet: {coins:Number(row.coins)||0,crystals:Number(row.crystals)||0,owned:catalog.owned(row.owned_skins),skin:catalog.equipped(row.equipped_skin,row.owned_skins)}
 });
 
 function expectedScore(a, b) {
@@ -127,6 +134,7 @@ module.exports = function attachAccounts(io, ctx = {}) {
   global.__botSecret = global.__botSecret || crypto.randomBytes(32).toString('hex');
   let schemaPromise = null;
   const limits = new Map();
+  let lastPrune=0;
 
   async function ensureSchema() {
     if (!pool) throw new Error('database-not-configured');
@@ -141,6 +149,7 @@ module.exports = function attachAccounts(io, ctx = {}) {
 
   function rateLimit(key, max, duration) {
     const now = Date.now();
+    if(now-lastPrune>600000){for(const [key,times] of limits){if(!times.some(time=>now-time<3600000))limits.delete(key);}lastPrune=now;}
     const recent = (limits.get(key) || []).filter(time => now - time < duration);
     const blocked = recent.length >= max;
     if (!blocked) recent.push(now);
@@ -160,7 +169,7 @@ module.exports = function attachAccounts(io, ctx = {}) {
   async function attachSession(socket, accountId, token, tokenHash) {
     await ensureSchema();
     const result = await pool.query(
-      'SELECT id, name, ratings, rated, games, wins, losses, streak, best FROM agro_accounts WHERE id = $1',
+      'SELECT '+PROFILE_COLUMNS+' FROM agro_accounts WHERE id = $1',
       [accountId]
     );
     if (!result.rows[0]) return null;
@@ -172,12 +181,13 @@ module.exports = function attachAccounts(io, ctx = {}) {
     const room = socket.data.roomCode && rooms.get(socket.data.roomCode);
     const seated = room && room.players.find(player => player.id === socket.data.playerId);
     const roomActive = room && ((room.game && room.game.phase !== 'finished') ||
-      (room.dice && room.dice.phase !== 'finished'));
+      (room.dice && room.dice.phase !== 'finished') || (room.poker && room.poker.phase !== 'finished'));
     if (seated && !roomActive && !room.players.some(player => player.id !== seated.id && player.accountId === account.id)) {
       seated.accountId = account.id;
       seated.ratings = account.ratings;
       seated.rating = account.ratings.cards;
       seated.name = account.name;
+      seated.skin = catalog.equipped(account.wallet.skin,account.wallet.owned);
       if (sendLobby) sendLobby(room);
     }
     socket.emit('authOk', { token, profile: account });
@@ -255,7 +265,8 @@ module.exports = function attachAccounts(io, ctx = {}) {
     if (!pool) return fail('Аккаунты пока не подключены: на сервере не настроена PostgreSQL DATABASE_URL.');
     const username = cleanName(data.username);
     const nameLower = username.toLocaleLowerCase('und');
-    const password = String(data.password || '');
+    const password = typeof data.password==='string' ? data.password : '';
+    if(Buffer.byteLength(password,'utf8')>PASSWORD_MAX)return fail('Пароль слишком длинный.');
 
     try {
       await ensureSchema();
@@ -273,7 +284,7 @@ module.exports = function attachAccounts(io, ctx = {}) {
         try {
           inserted = await pool.query(
             'INSERT INTO agro_accounts (id, name, name_lower, salt, password_hash) VALUES ($1,$2,$3,$4,$5) ' +
-            'RETURNING id, name, ratings, rated, games, wins, losses, streak, best',
+            'RETURNING '+PROFILE_COLUMNS,
             [randomId(), username, nameLower, salt.toString('hex'), Buffer.from(passwordHash).toString('hex')]
           );
         } catch (error) {
@@ -307,7 +318,7 @@ module.exports = function attachAccounts(io, ctx = {}) {
         const token = await createSession(row.id);
         await attachSession(socket, row.id, token, hashToken(token));
         const fresh = await pool.query(
-          'SELECT id, name, ratings, rated, games, wins, losses, streak, best FROM agro_accounts WHERE id=$1',
+          'SELECT '+PROFILE_COLUMNS+' FROM agro_accounts WHERE id=$1',
           [row.id]
         );
         if (fresh.rows[0]) playerAccountCache.set(row.id, accountView(fresh.rows[0]));
@@ -334,8 +345,56 @@ module.exports = function attachAccounts(io, ctx = {}) {
     return token;
   }
 
+  function publishProfile(row) {
+    const view=accountView(row);
+    playerAccountCache.set(row.id,view);
+    for(const peer of io.sockets.sockets.values()){
+      if(peer.data.accountId!==row.id)continue;
+      peer.data.account=view;
+      peer.emit('profile',view);
+    }
+    return view;
+  }
+  async function walletAction(socket, data={}) {
+    const fail=message=>socket.emit('walletResult',{ok:false,message});
+    if(!pool||!socket.data.accountId||!socket.data.accountTokenHash)return fail('Войди в аккаунт.');
+    if(rateLimit('wallet:'+socket.data.accountId,20,10000))return fail('Слишком много запросов.');
+    const item=catalog.get(data && data.skin), action=data && data.action;
+    if(!item||!['buy','equip'].includes(action))return fail('Неизвестный скин или действие.');
+    const id=socket.data.accountId, token=socket.data.accountTokenHash;
+    let client;
+    try{
+      await ensureSchema();
+      client=await pool.connect();
+      await client.query('BEGIN');
+      const current=await client.query(
+        'SELECT '+PROFILE_COLUMNS+' FROM agro_accounts WHERE id=$1 AND EXISTS (SELECT 1 FROM agro_sessions WHERE account_id=$1 AND token_hash=$2 AND expires_at>NOW()) FOR UPDATE',
+        [id,token]);
+      const row=current.rows[0];
+      if(!row){await client.query('ROLLBACK');return fail('Сессия истекла. Войди снова.');}
+      const owned=catalog.owned(row.owned_skins), already=owned.includes(item.id);
+      if(!already&&action==='equip'){await client.query('ROLLBACK');return fail('Скин не куплен.');}
+      const coins=Number(row.coins),crystals=Number(row.crystals);
+      const debitCoins=!already&&item.currency==='coins'?item.price:0;
+      const debitCrystals=!already&&item.currency==='crystals'?item.price:0;
+      if(coins<debitCoins||crystals<debitCrystals){await client.query('ROLLBACK');return fail('Недостаточно средств.');}
+      if(!already)owned.push(item.id);
+      const changed=await client.query(
+        'UPDATE agro_accounts SET coins=coins-$2,crystals=crystals-$3,owned_skins=$4::jsonb,equipped_skin=$5 WHERE id=$1 RETURNING '+PROFILE_COLUMNS,
+        [id,debitCoins,debitCrystals,JSON.stringify(owned),item.id]);
+      await client.query('COMMIT');
+      const view=publishProfile(changed.rows[0]);
+      if(socket.data.accountId===id)socket.emit('walletResult',{ok:true,message:already?'Скин выбран.':'Скин открыт!',wallet:view.wallet});
+    }catch(error){
+      if(client)try{await client.query('ROLLBACK');}catch(_){}
+      console.error('[accounts] wallet update failed:',error.message);
+      fail('Покупка не подтверждена. Проверь баланс.');
+    }finally{if(client)client.release();}
+  }
+
   io.on('connection', socket => {
     const ip = requestIp(socket);
+    socket.on('walletAction', data => walletAction(socket, data));
     socket.on('authRegister', data => authenticate(socket, 'authRegister', data || {}));
     socket.on('authLogin', data => authenticate(socket, 'authLogin', data || {}));
 
@@ -362,8 +421,7 @@ module.exports = function attachAccounts(io, ctx = {}) {
     });
 
     socket.on('authLogout', async data => {
-      const token = String(data && data.token || '');
-      const digest = token ? hashToken(token) : socket.data.accountTokenHash;
+      const digest = socket.data.accountTokenHash;
       if (pool && digest) {
         try {
           await ensureSchema();
@@ -450,8 +508,8 @@ module.exports = function attachAccounts(io, ctx = {}) {
     room.rankedResultRecorded = true;
     let client;
     try {
-      client = await pool.connect();
       await ensureSchema();
+      client = await pool.connect();
       await client.query('BEGIN');
       const inserted = await client.query(
         'INSERT INTO agro_matches (match_id, mode, winner_player_id, participants, ranked) ' +
@@ -466,13 +524,15 @@ module.exports = function attachAccounts(io, ctx = {}) {
       const accountIds = [...new Set(participants.map(item => item.accountId).filter(Boolean))].sort();
       if (accountIds.length) {
         const rows = await client.query(
-          'SELECT id,name,ratings,rated,games,wins,losses,streak,best FROM agro_accounts WHERE id=ANY($1::text[]) FOR UPDATE',
+          'SELECT '+PROFILE_COLUMNS+' FROM agro_accounts WHERE id=ANY($1::text[]) ORDER BY id FOR UPDATE',
           [accountIds]
         );
         const accounts = new Map(rows.rows.map(row => [row.id, row]));
+        const counted = new Set();
         for (const item of participants) {
           const row = item.accountId && accounts.get(item.accountId);
-          if (!row || item.bot) continue;
+          if (!row || item.bot || counted.has(row.id)) continue;
+          counted.add(row.id);
           const won = item.playerId === winnerId;
           const games = Number(row.games) + 1;
           const wins = Number(row.wins) + (won ? 1 : 0);
@@ -541,6 +601,10 @@ module.exports = function attachAccounts(io, ctx = {}) {
               row.ratings = ratings;
               row.rated = ratedCounts;
               row._ratingDelta = change.delta;
+              // Only verified rated games earn persistent currency; match_id + pair cap prevent retry/farm payouts.
+              const reward=catalog.reward(change.won);
+              const wallet=await client.query('UPDATE agro_accounts SET coins=coins+$2,crystals=crystals+$3 WHERE id=$1 RETURNING coins,crystals',[row.id,reward.coins,reward.crystals]);
+              row.coins=wallet.rows[0].coins;row.crystals=wallet.rows[0].crystals;
             }
             for (const ids of pairs) {
               await client.query(
@@ -567,27 +631,23 @@ module.exports = function attachAccounts(io, ctx = {}) {
         for (const item of participants) {
           const row = item.accountId && accounts.get(item.accountId);
           if (!row || item.bot) continue;
-          const profile = accountView(row);
-          playerAccountCache.set(row.id, profile);
-          for (const connectedSocket of io.sockets.sockets.values()) {
-            if (connectedSocket.data.accountId === row.id) {
-              connectedSocket.data.account = profile;
-              connectedSocket.emit('profile', profile);
-            }
-          }
+          const profile = publishProfile(row);
           const player = room.players.find(value => value.id === item.playerId);
           const playerSocket = player && (io.sockets.sockets.get(player.socketId) || player._sock);
           if (playerSocket) {
             if (rated) playerSocket.emit('ratingChange', {
               mode,
+              matchId:String(matchId),
               delta: Number(row._ratingDelta) || 0,
               rating: profile.ratings[mode],
               ranked: true,
+              reward: catalog.reward(item.playerId===winnerId),
               note,
               won: item.playerId === winnerId
             });
             else playerSocket.emit('ratingChange', {
               mode,
+              matchId:String(matchId),
               delta: 0,
               rating: profile.ratings[mode],
               ranked: false,

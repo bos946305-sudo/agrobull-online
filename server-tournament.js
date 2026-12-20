@@ -27,7 +27,7 @@ module.exports = function attachTournament(io, ctx = {}) {
     'diceRematch', 'pokerRematch'
   ];
   const CHARACTERS = ['walter', 'saul', 'jesse', 'gus'];
-  const SKINS = ['classic', 'hazmat', 'lawyer', 'neon', 'copper', 'midnight'];
+  const catalog=require('./public/agro-catalog');
   const tournaments = new Map();
   const rateLimits = new Map();
 
@@ -302,7 +302,7 @@ module.exports = function attachTournament(io, ctx = {}) {
         .replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 18) || 'Игрок';
       const profile = {
         character: CHARACTERS.includes(data && data.character) ? data.character : 'walter',
-        skin: SKINS.includes(data && data.skin) ? data.skin : 'classic'
+        skin: catalog.equipped(data && data.skin,playerSocket.data.account?.wallet?.owned)
       };
 
       // Reserve the account synchronously before awaiting the database name lookup.

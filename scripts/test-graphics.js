@@ -1,0 +1,82 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const T=require('../public/three.min.js');
+const G=require('../public/agro-graphics');
+const code=name=>fs.readFileSync(require('node:path').join(__dirname,'../public',name),'utf8');
+const html=code('index.html');
+const resize=html.slice(html.indexOf('function resize3d(){'),html.indexOf('function show3dInitError'));
+function fixture(weak,saved){
+  const nodes=new Map(),events=new Map(),timers=[];
+  const make=()=>({
+    style:{setProperty(){}},classList:{toggle(){},add(){},remove(){}},children:[],
+    listeners:{},appendChild(node){this.children.push(node);node.parentNode=this;},
+    append(node){this.appendChild(node);},prepend(node){this.appendChild(node);},
+    querySelector(id){if(!nodes.has(id))nodes.set(id,make());return nodes.get(id);},
+    querySelectorAll(){return [];},addEventListener(event,cb){this.listeners[event]=cb;},setAttribute(){}
+  });
+  const document={head:make(),body:make(),documentElement:make(),createElement:make,
+    getElementById(){return null;},querySelector(){return null;},querySelectorAll(){return [];},addEventListener(){}};
+  const storage=new Map([['agro_settings_v1',JSON.stringify(saved)]]);
+  let now=1,changes=0;
+  const renderer={
+    shadowMap:{enabled:!weak},info:{render:{frame:0}},setPixelRatio(n){this.ratio=n;changes++;},
+    setSize(w,h){this.size=[w,h];},render(){this.info.render.frame++;}
+  };
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.1,100),dust={visible:true};
+  const c=vm.createContext({console,THREE:T,document,renderer,scene,camera,dust,navigator:{},
+    socket:{on(){}},performance:{now:()=>now},location:{search:''},innerWidth:weak?390:1280,innerHeight:weak?844:800,devicePixelRatio:2,
+    __agroRenderer:renderer,__agroLowPowerDevice:weak,lowPowerMode:weak,AgroGraphics:G,
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+    addEventListener:(event,cb)=>{const a=events.get(event)||[];a.push(cb);events.set(event,a);},
+    setTimeout:cb=>{timers.push(cb);},clearTimeout(){},
+    matchMedia:()=>({matches:weak})
+  });
+  c.window=c;
+  vm.runInContext(code('agro-extra.js'),c);
+  vm.runInContext(code('agro-mobile.js'),c);
+  vm.runInContext(code('agro-perf.js'),c);
+  vm.runInContext(resize,c);
+  const fire=event=>{for(const cb of events.get(event)||[])cb();while(timers.length)timers.shift()();};
+  const change=(id,val)=>{
+    const node=nodes.get('#'+id);if(typeof val==='boolean')node.checked=val;else node.value=String(val);
+    const overlay=document.body.children.find(x=>x.id==='setO');
+    overlay.listeners.input({target:{id}});
+  };
+  return {c,renderer,camera,scene,dust,storage,change,fire,changes:()=>changes,frame:ms=>{now+=ms;renderer.render(scene,camera);}};
+}
+for(const weak of [false,true]){
+  const f=fixture(weak,{q:'low',fps:60,fov:90,battery:true});
+  const {c,renderer,camera}=f;
+  assert.equal(camera.fov,90);assert.equal(renderer.shadowMap.enabled,false);
+  assert(renderer.ratio<=.82);assert.equal(c.AgroPerf.getStats().fpsLimit,30);
+  c.innerWidth=weak?844:1600;c.innerHeight=weak?390:900;
+  c.resize3d();f.fire('resize');f.fire('orientationchange');
+  assert.equal(camera.fov,90);assert.equal(renderer.shadowMap.enabled,false);
+  assert.equal(camera.aspect,c.innerWidth/c.innerHeight);assert(renderer.ratio<=.82);
+  const writes=f.changes();c.resize3d();assert.equal(f.changes(),writes,'no duplicate DPR allocation');
+  c.devicePixelRatio=.7;c.resize3d();assert(renderer.ratio<=.7);
+  c.devicePixelRatio=2;c.resize3d();assert(renderer.ratio<=.82);
+  f.change('sB',false);assert.equal(c.AgroSettings.getPreferences().quality,'low');assert.equal(c.AgroPerf.getStats().fpsLimit,60);
+  f.change('sQ','ultra');assert.equal(renderer.shadowMap.enabled,!weak);assert(renderer.ratio<=(weak?1.08:1.6));
+  c.AgroSettings.setFov(81);c.resize3d();f.fire('orientationchange');assert.equal(camera.fov,81);
+  assert.equal(JSON.parse(f.storage.get('agro_settings_v1')).fov,81);
+  f.change('sB',true);assert.equal(renderer.shadowMap.enabled,false);assert(renderer.ratio<=.82);
+  const ratio=renderer.ratio;
+  for(let i=0;i<200;i++)f.frame(60);
+  assert(renderer.ratio<ratio);assert(renderer.ratio<=.82);assert.equal(camera.fov,81);
+  assert.equal(renderer.shadowMap.enabled,false);
+  assert.equal(c.AgroPerf.getStats().tier,1);
+}
+const gate=G.createFrameGate();
+for(let f=0,count=0;f<120;f++){
+  if(gate(f*1000/60,30))count++;
+  if(f===119)assert.equal(count,60);
+}
+for(const q of Object.keys(G.CAPS))for(const weak of [false,true])for(const battery of [false,true])for(const dpr of [.7,1,2,3]){
+  const settings={quality:q,battery,fps:60};
+  const val=G.pixelRatio(settings,weak,dpr,.99);
+  assert(val<=Math.min(G.policy(settings,weak).cap,dpr));
+}
+console.log('GRAPHICS REGRESSION OK: actual settings/perf/mobile/resize scripts in VM, desktop/mobile resize, orientation, FOV, shadows, battery DPR, adaptive scale, no double allocation, frame scheduler.');

@@ -85,6 +85,7 @@
         transparent:Number(factor[3])<1,
         side:data.doubleSided?THREE.DoubleSide:THREE.FrontSide
       });
+      material.name=data.name||"";
       if(p.baseColorTexture)material.map=await loadTexture(json,binary,p.baseColorTexture.index);
       material.needsUpdate=true;
       return material;
@@ -153,15 +154,15 @@
     const bounds=new THREE.Box3().setFromObject(source);
     const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
     if(!Number.isFinite(size.y)||size.y<.1)throw new Error('Некорректная высота модели Гуса');
-    const scale=2.35/size.y,wrapper=new THREE.Group();
-    wrapper.scale.setScalar(scale);
+    const scale=2.35/size.y,wrapper=new THREE.Group(),fit=new THREE.Group();
+    fit.scale.setScalar(scale);
     // The offsets use the same scale as the source mesh, so the character stays at its seat.
-    wrapper.position.set(-center.x*scale,-bounds.min.y*scale-.04,-center.z*scale);
-    wrapper.add(source);
+    fit.position.set(-center.x*scale,-bounds.min.y*scale-.04,-center.z*scale);
+    fit.add(source);wrapper.add(fit);
     wrapper.updateMatrixWorld(true);
     wrapper.traverse(node=>{
       if(!node.isMesh)return;
-      node.frustumCulled=false;
+      node.frustumCulled=true;
       node.castShadow=!window.__agroLowPowerDevice;
       node.receiveShadow=!window.__agroLowPowerDevice;
       const mats=Array.isArray(node.material)?node.material:[node.material];
@@ -178,9 +179,11 @@
 
   const api={
     ready:false,error:null,
-    create(){
+    create(skinId='classic'){
       if(!template)return null;
       const clone=template.clone(true);
+      clone.userData.glb=true;
+      window.AGRO_ASSETS?.applySuit(clone,'gus',skinId);
       clone.userData.agroGus=true;
       clone.userData.glb=true;
       // Three lightweight cards held in front of Gus.
@@ -206,7 +209,7 @@
       clone.userData.agroGusUpdate=elapsed=>{if(clone.userData.head)clone.userData.head.rotation.y=Math.sin(elapsed*.48)*.012;if(clone.userData.gusCards){const cards=clone.userData.gusCards;cards.rotation.z=Math.sin(elapsed*1.15)*.018;cards.position.y=1.18+Math.sin(elapsed*1.8)*.012;}};
       clone.traverse(node=>{
         if(!node.isMesh)return;
-        node.frustumCulled=false;
+        node.frustumCulled=true;
         node.castShadow=!window.__agroLowPowerDevice;
         node.receiveShadow=!window.__agroLowPowerDevice;
       });
@@ -223,6 +226,7 @@
       if(!response.ok)throw new Error('Не удалось загрузить GLB Гуса: HTTP '+response.status);
       const parsed=parse(await response.arrayBuffer());
       template=normalize(await buildScene(parsed.json,parsed.binary));
+      window.AGRO_ASSETS?.share(template);
       api.ready=true;api.error=null;
       if(typeof window.__agroRefreshActors==='function')window.__agroRefreshActors();
       console.info('AGROBULL: Gustavo Fring GLB with optimized embedded textures loaded');

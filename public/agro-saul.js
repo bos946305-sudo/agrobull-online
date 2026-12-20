@@ -85,6 +85,7 @@
         transparent:Number(factor[3])<1,
         side:data.doubleSided?THREE.DoubleSide:THREE.FrontSide
       });
+      material.name=data.name||"";
       if(p.baseColorTexture)material.map=await loadTexture(json,binary,p.baseColorTexture.index);
       material.needsUpdate=true;
       return material;
@@ -153,15 +154,15 @@
     const bounds=new THREE.Box3().setFromObject(source);
     const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
     if(!Number.isFinite(size.y)||size.y<.1)throw new Error('Некорректная высота модели Сола');
-    const scale=2.35/size.y,wrapper=new THREE.Group();
-    wrapper.scale.setScalar(scale);
+    const scale=2.35/size.y,wrapper=new THREE.Group(),fit=new THREE.Group();
+    fit.scale.setScalar(scale);
     // The offsets use the same scale as the source mesh, so the character stays at its seat.
-    wrapper.position.set(-center.x*scale,-bounds.min.y*scale-.04,-center.z*scale);
-    wrapper.add(source);
+    fit.position.set(-center.x*scale,-bounds.min.y*scale-.04,-center.z*scale);
+    fit.add(source);wrapper.add(fit);
     wrapper.updateMatrixWorld(true);
     wrapper.traverse(node=>{
       if(!node.isMesh)return;
-      node.frustumCulled=false;
+      node.frustumCulled=true;
       node.castShadow=!window.__agroLowPowerDevice;
       node.receiveShadow=!window.__agroLowPowerDevice;
       const mats=Array.isArray(node.material)?node.material:[node.material];
@@ -178,14 +179,16 @@
 
   const api={
     ready:false,error:null,
-    create(){
+    create(skinId='classic'){
       if(!template)return null;
       const clone=template.clone(true);
+      clone.userData.glb=true;
+      window.AGRO_ASSETS?.applySuit(clone,'saul',skinId);
       clone.userData.agroSaul=true;
-      clone.userData.agroSaulUpdate=template.userData.agroSaulUpdate;
+      clone.userData.agroSaulUpdate=elapsed=>{const body=clone.children[0];if(body)body.rotation.y=Math.sin(elapsed*.28)*.012;};
       clone.traverse(node=>{
         if(!node.isMesh)return;
-        node.frustumCulled=false;
+        node.frustumCulled=true;
         node.castShadow=!window.__agroLowPowerDevice;
         node.receiveShadow=!window.__agroLowPowerDevice;
       });
@@ -202,6 +205,7 @@
       if(!response.ok)throw new Error('Не удалось загрузить GLB Сола: HTTP '+response.status);
       const parsed=parse(await response.arrayBuffer());
       template=normalize(await buildScene(parsed.json,parsed.binary));
+      window.AGRO_ASSETS?.share(template);
       api.ready=true;api.error=null;
       if(typeof window.__agroRefreshActors==='function')window.__agroRefreshActors();
       console.info('AGROBULL: Saul Goodman GLB and embedded PNG texture loaded');

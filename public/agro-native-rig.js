@@ -1,0 +1,107 @@
+/* Model-specific lightweight GPU skinning for the two original, unrigged GLBs.
+   Only derived geometry is edited. Original model files, texture UVs and materials remain intact. */
+(function(){
+ 'use strict';
+ const T=window.THREE;
+ if(!T)return;
+ const v=(x,y,z)=>new T.Vector3(x,y,z);
+ const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+ const anchors={
+   gus:{head:[0,1.96,0],arms:[
+     [[-.28,1.78,.035],[-.54,1.49,.015],[-.70,1.23,-.10]],
+     [[.28,1.78,.035],[.54,1.49,.015],[.70,1.23,-.10]]
+   ]},
+   saul:{head:[-.075,1.91,-.05],arms:[
+     [[-.37,1.73,-.07],[-.47,1.43,.12],[-.40,1.48,.36]],
+     [[.19,1.73,-.10],[.32,1.46,-.08],[.49,1.32,.04]]
+   ]}
+ };
+ function attach(root,character){
+   if(!root?.userData.glb||!anchors[character])return null;
+   if(root.userData.nativePose)return root.userData.nativePose;
+   root.updateMatrixWorld(true);
+   const original=[];
+   root.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&!o.parent?.name?.includes('cards')&&!o.parent?.parent?.name?.includes('cards'))original.push(o);});
+   const source=anchors[character],core=new T.Bone();core.name='AGROBULL model root';
+   root.add(core);
+   const bones=[core];
+   function bone(name,at,parent){
+     const b=new T.Bone();b.name=name;b.position.copy(v(...at));
+     if(parent!==core)b.position.sub(parent.position);
+     parent.add(b);bones.push(b);return b;
+   }
+   const head=bone('Head',source.head,core);
+   const arms=source.arms.map((arm,i)=>{
+     const shoulder=bone('Shoulder '+i,arm[0],core);
+     const elbow=bone('Elbow '+i,arm[1],shoulder);
+     return {shoulder,elbow};
+   });
+   const hips=[];
+   for(const side of [-1,1]){
+     const hip=bone('Hip '+side,[side*.16,.91,0],core);
+     const knee=bone('Knee '+side,[side*.16,.49,0],hip);
+     hips.push({hip,knee});
+   }
+   root.updateMatrixWorld(true);
+   const inverse=new T.Matrix4().copy(root.matrixWorld).invert(),point=new T.Vector3();
+   const skeleton=new T.Skeleton(bones);
+   const out=[];
+   for(const mesh of original){
+     const geometry=mesh.geometry.clone();
+     geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld));
+     const a=geometry.attributes.position,index=new Uint16Array(a.count*4),weights=new Float32Array(a.count*4);
+     for(let i=0;i<a.count;i++){
+       point.fromBufferAttribute(a,i);
+       const {x,y,z}=point;
+       const side=x<source.head[0]?0:1,sign=side===0?-1:1;
+       let influences=[[0,1]];
+       if(y>1.88){
+         const w=mesh.name.toLowerCase().includes('head')?1:smooth(1.88,2.02,y);
+         influences=[[0,1-w],[1,w]];
+       }else if(y<1.03){
+         const hip=smooth(1.03,.79,y);
+         const knee=smooth(.61,.43,y);
+         influences=[[0,1-hip],[6+side*2,hip*(1-knee)],[7+side*2,hip*knee]];
+       }else{
+         const start=source.arms[side][0];
+         // Torso stays rigid; the shoulder fades smoothly into the sleeve.
+         const lateral=(x-start[0])*sign;
+         let w=smooth(-.025,.13,lateral)*(1-smooth(1.78,1.93,y));
+         if(character==='saul'&&side===0)w=Math.max(w,smooth(.16,.31,z)*smooth(.12,.24,-x));
+         if(character==='saul'&&side===1)w=Math.max(w,smooth(.20,.39,x)*(1-smooth(1.67,1.84,y)));
+         const elbowWeight=character==='gus'?smooth(.39,.62,Math.abs(x)):side===0?smooth(.08,.27,z):smooth(.24,.47,x);
+         influences=[[0,1-w],[2+side*2,w*(1-elbowWeight)],[3+side*2,w*elbowWeight]];
+       }
+       for(let k=0;k<influences.length;k++){index[i*4+k]=influences[k][0];weights[i*4+k]=influences[k][1];}
+     }
+     geometry.setAttribute('skinIndex',new T.BufferAttribute(index,4));
+     geometry.setAttribute('skinWeight',new T.BufferAttribute(weights,4));
+     for(const m of [].concat(mesh.material||[])){m.skinning=true;m.needsUpdate=true;}
+     const skin=new T.SkinnedMesh(geometry,mesh.material);
+     skin.name=mesh.name;skin.castShadow=mesh.castShadow;skin.receiveShadow=mesh.receiveShadow;
+     // Bounding boxes are bind-pose bounds; avoid premature culling during gestures.
+     skin.frustumCulled=false;
+     root.add(skin);root.updateMatrixWorld(true);skin.bind(skeleton);
+     mesh.parent.remove(mesh);out.push(skin);
+   }
+   const rig={head,arms,hips,skeleton,meshes:out,character,seated:true};
+   root.userData.nativePose=rig;root.userData.head=null;
+   return rig;
+ }
+ function pose(rig,now,type='idle',p=1){
+   if(!rig)return;
+   const t=now*.001,w=Math.sin(Math.PI*p),gus=rig.character==='gus',f=gus?-1:1;
+   rig.head.rotation.y=Math.sin(t*.85)*.028;
+   rig.head.rotation.x=f*(type==='react'?-.095:type==='plea'?.075:0)*w;
+   for(let i=0;i<2;i++){
+     const s=i===0?-1:1,a=rig.arms[i],raise=type==='play'?.28:type==='challenge'?.16:type==='cheer'?.7:type==='plea'?.3:type==='ride'?.22:0;
+     a.shoulder.rotation.set(-f*(gus?.20:0)-f*raise*w,s*(gus?.37:.04)+s*.055*w,-s*(gus?.10:0)+s*Math.sin(t*1.2+i)*.025);
+     a.elbow.rotation.x=-f*((gus?.58:.05)+raise*w*.65);
+     a.elbow.rotation.z=-s*(gus?.17:.025)+s*.04*w;
+     const leg=rig.hips[i];
+     leg.hip.rotation.x=rig.seated?-f*.98:-f*.35;
+     leg.knee.rotation.x=rig.seated?f*1.10:f*.36;
+   }
+ }
+ window.AGRO_NATIVE_RIG={attach,pose};
+})();

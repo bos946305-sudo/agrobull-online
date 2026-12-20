@@ -1,44 +1,78 @@
 /* AGROBULL character replacements: custom Three.js models for Walter White and Jesse Pinkman. */
 (function(){
   'use strict';
-  const M=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  // Shared micro-surface fabric bump: inexpensive repeatable cloth weave.
+  let textile=null;
+  function clothMap(){
+    if(textile)return textile;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
+    x.fillStyle='#888';x.fillRect(0,0,64,64);
+    for(let i=0;i<64;i+=4){x.fillStyle=i%8?'#777':'#aaa';x.fillRect(i,0,1,64);x.fillRect(0,i,64,1);}
+    textile=new THREE.CanvasTexture(c);textile.wrapS=textile.wrapT=THREE.RepeatWrapping;textile.repeat.set(9,9);return textile;
+  }
+  const M=(color,roughness=.72,metalness=0)=>new THREE.MeshStandardMaterial({color:new THREE.Color(color).convertSRGBToLinear(),roughness,metalness});
+  function garment(m){m.bumpMap=clothMap();m.bumpScale=.008;return m;}
+  function paletteFor(skinId,char){
+    if(skinId==='classic')return colors.classic[char];
+    return window.AgroCatalog?.get(skinId)?.tint||colors.classic[char];
+  }
   const add=(p,g,m,pos=[0,0,0],scale=null)=>{const o=new THREE.Mesh(g,m);o.position.set(pos[0],pos[1],pos[2]);if(scale)o.scale.set(scale[0],scale[1],scale[2]);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
-  const ball=(p,m,pos,sc,detail=24)=>add(p,new THREE.SphereGeometry(1,detail,Math.max(12,detail>>1)),m,pos,sc);
+  const ball=(p,m,pos,sc,detail=24)=>{const d=window.__agroLowPowerDevice?Math.min(detail,20):detail;return add(p,new THREE.SphereGeometry(1,d,Math.max(8,d>>1)),m,pos,sc)};
   const box=(p,m,pos,sz,rot=0)=>{const o=add(p,new THREE.BoxGeometry(sz[0],sz[1],sz[2]),m,pos);o.rotation.z=rot;return o};
   const rod=(p,a,b,r1,m,r2=r1)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const o=add(p,new THREE.CylinderGeometry(r2,r1,d.length(),14),m);o.position.copy(A.clone().add(B).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o};
   const tapered=(p,m,x,y,z,rt,rb,h,seg=20)=>add(p,new THREE.CylinderGeometry(rt,rb,h,seg),m,[x,y,z]);
   const colors={classic:{walt:0x513b2a,jesse:0xd7a326},hazmat:{walt:0xb59b27,jesse:0xb99c24},lawyer:{walt:0x702d45,jesse:0x7b394a},neon:{walt:0x087a80,jesse:0x087a80},copper:{walt:0x8b4a2c,jesse:0x8b4a2c},midnight:{walt:0x222b39,jesse:0x222b39}};
   function faceHead(root,opts){
-    const h=new THREE.Group();h.position.set(0,1.99,.015);root.add(h);
+    const h=new THREE.Group();h.position.set(0,2.03,.015);h.scale.set(.80,.83,.81);root.add(h);
     const skin=M(opts.skin||0xb98261,.82),skinLight=M(opts.skinLight||0xc58d6d,.78),shadow=M(0x704a3b,.95),hair=M(opts.hair||0x272321,.9),dark=M(0x171719,.5),white=M(0xe9e1d4,.42),iris=M(opts.iris||0x4b3327,.45),lip=M(0x77453e,.86);
-    ball(h,skin,[0,0,0],opts.headScale||[.295,.365,.26],36);
-    ball(h,skin,[0,-.205,.055],[.22,.155,.205],24);
+    const sculpt=new THREE.SphereGeometry(1,40,26),pos=sculpt.attributes.position;
+    // Taper the lower jaw and subtly flatten the front of the skull, without visible joins.
+    for(let i=0;i<pos.count;i++){
+      const y=pos.getY(i),z=pos.getZ(i),x=pos.getX(i);
+      const jaw=y<-.15?1-.23*Math.min(1,(-y-.15)/.7):1;
+      pos.setXYZ(i,x*jaw,y,z>0?z*(.96+.045*Math.cos(y*Math.PI)):z);
+    }
+    sculpt.computeVertexNormals();add(h,sculpt,skin,[0,0,0],opts.headScale||[.295,.365,.26]);
     for(const s of [-1,1]){
       ball(h,skin,[s*.296,-.015,.015],[.063,.105,.065],18);
       ball(h,shadow,[s*.305,-.014,.052],[.022,.052,.018],12);
-      ball(h,shadow,[s*.118,.045,.226],[.091,.061,.026],18);
-      ball(h,white,[s*.118,.047,.245],[.067,.035,.015],18);
-      ball(h,iris,[s*.118,.045,.259],[.024,.025,.009],14);
-      ball(h,dark,[s*.118,.045,.266],[.011,.014,.005],10);
+      ball(h,skinLight,[s*.118,.045,.226],[.077,.037,.019],18);
+      ball(h,white,[s*.118,.047,.241],[.055,.022,.014],18);
+      ball(h,iris,[s*.118,.045,.253],[.019,.020,.008],14);
+      ball(h,dark,[s*.118,.045,.260],[.009,.011,.004],10);
+      rod(h,[s*.163,.065,.239],[s*.078,.068,.246],.006,shadow,.006);
       rod(h,[s*.2,.122,.228],[s*.035,.122,.228],.014,hair,.011);
     }
-    ball(h,skinLight,[0,-.042,.265],[.045,.105,.054],18);
-    ball(h,skin,[0,-.108,.304],[.061,.042,.045],16);
-    ball(h,shadow,[-.033,-.129,.331],[.014,.009,.009],10);ball(h,shadow,[.033,-.129,.331],[.014,.009,.009],10);
+    ball(h,skinLight,[0,-.042,.246],[.040,.093,.047],18);
+    ball(h,skin,[0,-.108,.279],[.052,.035,.04],16);
+    ball(h,shadow,[-.029,-.125,.301],[.014,.009,.009],10);ball(h,shadow,[.029,-.125,.301],[.014,.009,.009],10);
     rod(h,[-.064,-.205,.25],[0,-.216,.265],.006,lip,.005);rod(h,[0,-.216,.265],[.064,-.205,.25],.006,lip,.005);
     return {group:h,skin,hair,dark};
   }
-  function buildWalter(skinId){
-    const root=new THREE.Group(),pal=colors[skinId]||colors.classic;
-    const jacket=M(pal.walt,.83),jacketHi=M(0x6a4b34,.82),shirt=M(0x65704a,.88),shirtHi=M(0x838765,.8),pants=M(0x35322b,.9),pantsHi=M(0x51493d,.86),skin=M(0xb98261,.82),shoe=M(0x1c1714,.55),sole=M(0x090909,.85),metal=M(0x9b7742,.4,.55),hat=M(0x111316,.52,.08),beard=M(0x292421,.96);
-    for(const s of [-1,1]){
-      ball(root,sole,[s*.115,.055,.035],[.105,.038,.17],20);
-      ball(root,shoe,[s*.115,.105,.025],[.105,.075,.17],24);
-      ball(root,jacketHi,[s*.115,.125,-.075],[.068,.055,.055],16);
-      tapered(root,pants,s*.115,.52,-.005,.074,.095,.78,22);
-      ball(root,pantsHi,[s*.115,.59,.055],[.075,.026,.025],16);
-      rod(root,[s*.115,.25,.07],[s*.115,.82,.075],.002,pantsHi,.002);
+  function seatedLegs(root,pants,shoe,sole,highlight){
+    const g=new THREE.Group();g.name='Seated leg pose';g.visible=false;
+    for(const side of [-1,1]){
+      const hip=[side*.115,.91,0],knee=[side*.14,.76,.36],ankle=[side*.14,.17,.41];
+      rod(g,hip,knee,.09,pants,.085);ball(g,pants,knee,[.092,.09,.092],18);
+      rod(g,knee,ankle,.085,pants,.074);
+      ball(g,sole,[side*.14,.06,.48],[.105,.035,.17],18);
+      ball(g,shoe,[side*.14,.115,.48],[.105,.07,.17],22);
+      rod(g,[side*.19,.7,.36],[side*.19,.24,.41],.004,highlight,.003);
     }
+    window.AGRO_ASSETS?.batchGroup(g);root.add(g);root.userData.sittingLegs=g;
+  }
+  function buildWalter(skinId){
+    const root=new THREE.Group(),pal={walt:paletteFor(skinId,'walt'),jesse:paletteFor(skinId,'jesse')};
+    const jacket=garment(M(pal.walt,.83)),jacketHi=garment(M(new THREE.Color(pal.walt).multiplyScalar(1.22),.82)),shirt=M(0x65704a,.88),shirtHi=M(0x838765,.8),pants=M(0x35322b,.9),pantsHi=M(0x51493d,.86),skin=M(0xb98261,.82),shoe=M(0x1c1714,.55),sole=M(0x090909,.85),metal=M(0x9b7742,.4,.55),hat=M(0x111316,.52,.08),beard=M(0x292421,.96);
+    const legs=new THREE.Group();legs.name='Standing leg pose';root.add(legs);root.userData.staticLegs=legs;
+    for(const s of [-1,1]){
+      ball(legs,sole,[s*.115,.055,.035],[.105,.038,.17],20);
+      ball(legs,shoe,[s*.115,.105,.025],[.105,.075,.17],24);
+      ball(legs,jacketHi,[s*.115,.125,-.075],[.068,.055,.055],16);
+      tapered(legs,pants,s*.115,.52,-.005,.074,.095,.78,22);
+      ball(legs,pantsHi,[s*.115,.59,.055],[.075,.026,.025],16);
+      rod(legs,[s*.115,.25,.07],[s*.115,.82,.075],.002,pantsHi,.002);
+    }
+    window.AGRO_ASSETS?.batchGroup(legs);seatedLegs(root,pants,shoe,sole,pantsHi);
     tapered(root,pants,0,.91,0,.18,.19,.23,24);
     tapered(root,jacket,0,1.39,0,.225,.18,.79,28);
     box(root,shirt,[0,1.39,.183],[.255,.64,.035]);
@@ -77,25 +111,27 @@
     ball(f.group,beard,[0,-.238,.235],[.13,.10,.07],20);
     ball(f.group,beard,[-.056,-.19,.286],[.075,.027,.03],16);ball(f.group,beard,[.056,-.19,.286],[.075,.027,.03],16);
     ball(f.group,beard,[0,-.285,.272],[.072,.068,.048],18);
-    for(let i=0;i<20;i++){const x=(Math.random()-.5)*.25,y=-.22+Math.random()*.08;ball(f.group,beard,[x,y,.268],[.004,.005,.003],6)}
+    for(let i=0;i<20;i++){const x=(Math.random()-.5)*.25,y=-.22+Math.random()*.08;ball(f.group,beard,[x,y,.268],[.002,.003,.002],6)}
     for(const s of [-1,1])rod(f.group,[s*.2,.14,.23],[s*.07,.16,.25],.012,beard,.009);
     ball(root,metal,[-.155,1.58,.24],[.018,.018,.01],12);
-    root.userData.head=f.group;root.userData.headHome=f.group.position.clone();return root;
+    root.userData.head=f.group;root.userData.headHome=f.group.position.clone();window.AGRO_ASSETS?.batchGroup(root);window.AGRO_ASSETS?.batchGroup(f.group);return root;
   }
   function buildJesse(skinId){
-    const root=new THREE.Group(),pal=colors[skinId]||colors.classic;
-    const hoodie=M(pal.jesse,.9),hoodieHi=M(0xf0c13c,.86),hoodieShade=M(0x9a6b20,.92),tee=M(0x17191d,.92),jeans=M(0x182b42,.92),jeansHi=M(0x29445f,.9),stitch=M(0x8d8064,.85),skin=M(0xc58b69,.82),skinHi=M(0xd29b78,.78),hair=M(0x30271f,.95),hairHi=M(0x4b3a2b,.92),shoe=M(0x222326,.76),sole=M(0xded9cd,.85),white=M(0xeae6dc,.8);
+    const root=new THREE.Group(),pal={walt:paletteFor(skinId,'walt'),jesse:paletteFor(skinId,'jesse')};
+    const hoodie=garment(M(pal.jesse,.9)),hoodieHi=garment(M(new THREE.Color(pal.jesse).multiplyScalar(1.22),.86)),hoodieShade=garment(M(new THREE.Color(pal.jesse).multiplyScalar(.65),.92)),tee=M(0x17191d,.92),jeans=M(0x182b42,.92),jeansHi=M(0x29445f,.9),stitch=M(0x8d8064,.85),skin=M(0xc58b69,.82),skinHi=M(0xd29b78,.78),hair=M(0x30271f,.95),hairHi=M(0x4b3a2b,.92),shoe=M(0x222326,.76),sole=M(0xded9cd,.85),white=M(0xeae6dc,.8);
+    const legs=new THREE.Group();legs.name='Standing leg pose';root.add(legs);root.userData.staticLegs=legs;
     for(const s of [-1,1]){
-      ball(root,sole,[s*.115,.055,.045],[.105,.035,.17],20);
-      ball(root,shoe,[s*.115,.115,.04],[.105,.085,.17],22);
-      ball(root,white,[s*.115,.16,.115],[.09,.052,.09],18);
-      rod(root,[s*.115,.17,.02],[s*.115,.24,.02],.055,shoe,.06);
-      for(let j=0;j<3;j++)rod(root,[s*.115-.035,.19+j*.018,.12],[s*.115+.035,.19+j*.018,.12],.004,white,.004);
-      tapered(root,jeans,s*.115,.57,-.005,.073,.085,.75,22);
-      ball(root,jeansHi,[s*.115,.6,.059],[.07,.035,.018],16);
-      rod(root,[s*.115,.27,.075],[s*.115,.84,.075],.002,stitch,.002);
-      for(let j=0;j<3;j++)rod(root,[s*.07,.53+j*.025,.07],[s*.16,.52+j*.025,.07],.003,jeansHi,.003);
+      ball(legs,sole,[s*.115,.055,.045],[.105,.035,.17],20);
+      ball(legs,shoe,[s*.115,.115,.04],[.105,.085,.17],22);
+      ball(legs,white,[s*.115,.16,.115],[.09,.052,.09],18);
+      rod(legs,[s*.115,.17,.02],[s*.115,.24,.02],.055,shoe,.06);
+      for(let j=0;j<3;j++)rod(legs,[s*.115-.035,.19+j*.018,.12],[s*.115+.035,.19+j*.018,.12],.004,white,.004);
+      tapered(legs,jeans,s*.115,.57,-.005,.073,.085,.75,22);
+      ball(legs,jeansHi,[s*.115,.6,.059],[.07,.035,.018],16);
+      rod(legs,[s*.115,.27,.075],[s*.115,.84,.075],.002,stitch,.002);
+      for(let j=0;j<3;j++)rod(legs,[s*.07,.53+j*.025,.07],[s*.16,.52+j*.025,.07],.003,jeansHi,.003);
     }
+    window.AGRO_ASSETS?.batchGroup(legs);seatedLegs(root,jeans,shoe,sole,jeansHi);
     tapered(root,jeans,0,.94,0,.185,.19,.24,24);
     tapered(root,tee,0,1.39,0,.205,.17,.74,24);
     tapered(root,hoodie,0,1.39,-.015,.245,.185,.78,28);
@@ -121,11 +157,11 @@
     const f=faceHead(root,{skin:0xc58b69,skinLight:0xd29b78,hair:0x30271f,headScale:[.285,.355,.25],iris:0x49372a});
     ball(f.group,hair,[0,.285,-.005],[.30,.12,.265],26);
     ball(f.group,hairHi,[-.18,.23,.09],[.105,.09,.16],18);ball(f.group,hairHi,[.17,.235,.085],[.10,.085,.15],18);
-    for(let i=0;i<9;i++){const x=-.22+i*.055,y=.18+Math.sin(i*1.7)*.018;ball(f.group,hair,[x,y,.235],[.035,.055,.032],12);}
-    const stubble=M(0x5c4639,.98);
-    for(let i=0;i<34;i++){const a=Math.random()*Math.PI*2,x=Math.cos(a)*(.16+Math.random()*.045),y=-.19-Math.random()*.105;ball(f.group,stubble,[x,y,.225+Math.random()*.025],[.004,.005,.003],6);}
+    for(let i=0;i<9;i++){const x=-.22+i*.055,y=.207+Math.sin(i*1.7)*.018;ball(f.group,hair,[x,y,.216],[.045,.036,.025],14);}
+    const stubble=M(0x8e5e48,.98);
+    for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,x=Math.cos(a)*(.16+Math.random()*.045),y=-.19-Math.random()*.105;ball(f.group,stubble,[x,y,.225+Math.random()*.025],[.002,.003,.002],6);}
     for(const s of [-1,1])ball(f.group,skinHi,[s*.302,-.012,.03],[.025,.056,.03],12);
-    root.userData.head=f.group;root.userData.headHome=f.group.position.clone();return root;
+    root.userData.head=f.group;root.userData.headHome=f.group.position.clone();window.AGRO_ASSETS?.batchGroup(root);window.AGRO_ASSETS?.batchGroup(f.group);return root;
   }
   window.AGRO_CUSTOM_CHARACTERS={create:function(character,skin){if(character==='walter')return buildWalter(skin);if(character==='jesse')return buildJesse(skin);return null;}};
 })();

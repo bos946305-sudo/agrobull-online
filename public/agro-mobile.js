@@ -71,7 +71,7 @@
   const tray = document.createElement('div'); tray.id = 'moreTray';
   document.body.appendChild(tray);
 
-  const narrow = () => !!(window.matchMedia && window.matchMedia('(orientation:portrait),(max-width:760px)').matches);
+  const narrow = () => !!(window.matchMedia && window.matchMedia('(orientation:portrait),(max-width:760px),(max-height:480px) and (orientation:landscape)').matches);
   const extraButtons = () => [...document.querySelectorAll('.topright > .iconbtn, #moreTray > .iconbtn')]
     .filter(button => button !== help && button !== more);
   function layoutTopbar() {
@@ -113,19 +113,6 @@
     updateMeta();
   }
 
-  // Wider portrait framing, without fighting the user's FOV setting every few seconds.
-  function updatePortraitFov() {
-    try {
-      if (typeof camera === 'undefined' || !camera || !narrow()) return;
-      const target = window.innerWidth / Math.max(1, window.innerHeight) < .9 ? 84 : 72;
-      if (Math.abs(camera.fov - target) > .1) {
-        camera.fov = target;
-        camera.updateProjectionMatrix();
-      }
-    } catch (_) {}
-  }
-  window.addEventListener('resize', () => window.setTimeout(updatePortraitFov, 140));
-  window.addEventListener('orientationchange', () => window.setTimeout(updatePortraitFov, 220));
-  window.setTimeout(updatePortraitFov, 500);
+  // Layout only: the settings controller is the sole owner of camera FOV.
   window.AGROMOBILE = { compactMeta, refresh: layoutTopbar };
 })();

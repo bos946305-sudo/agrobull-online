@@ -8,7 +8,9 @@
     "start": "node server.js",
     "check": "node scripts/check-project.js",
     "prestart": "npm run check && npm test",
-    "test": "node scripts/test-dice-rooms.js && node scripts/test-accounts.js && node scripts/test-quick-matchmaking.js && node scripts/test-poker-core.js && node scripts/test-poker-server.js && node scripts/test-ranked-queue.js"
+    "test": "node scripts/test-dice-rooms.js && node scripts/test-accounts.js && node scripts/test-quick-matchmaking.js && node scripts/test-poker-core.js && node scripts/test-poker-server.js && node scripts/test-ranked-queue.js && node scripts/test-graphics.js && node scripts/test-wallet.js",
+    "test:wallet-db": "node scripts/test-wallet-integration.js",
+    "test:live": "node scripts/test-live-room.js"
   },
   "engines": {
     "node": ">=20"

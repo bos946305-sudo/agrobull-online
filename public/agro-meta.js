@@ -8,16 +8,15 @@
   try{M={...M,...JSON.parse(localStorage.getItem(KEY)||'{}')};}catch(_){}
   if(M.day!==today()){M.day=today();M.quests={};}
   M.owned=Array.isArray(M.owned)?M.owned:['b0'];M.ach=Array.isArray(M.ach)?M.ach:[];
-  if(typeof profile!=='undefined'&&profile&&Number.isFinite(Number(profile.coins)))M.coins=Number(profile.coins);
-  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(M));}catch(_){};if(typeof profile!=='undefined'&&profile){profile.coins=M.coins;if(typeof saveProfile==='function')saveProfile();if(typeof updateCoins==='function')updateCoins();}};
+  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(M));}catch(_){}};
   const toast=t=>{if(typeof notify==='function')notify(t);};
   const quests=[{id:'play',title:'Сыграй 2 матча',goal:2,reward:40},{id:'win',title:'Выиграй матч',goal:1,reward:80},{id:'catch',title:'Поймай 3 блефа',goal:3,reward:60}];
   const achievements=[{id:'first',title:'Первая победа',test:()=>M.wins>=1},{id:'sniper',title:'Снайпер: 5 верных проверок',test:()=>M.checks>=5},{id:'lucky',title:'Везунчик: 3 раза удержался на быке',test:()=>M.survived>=3},{id:'vet',title:'Ветеран: 10 матчей',test:()=>M.matches>=10}];
   const backs=[{id:'b0',name:'Классика',color:0xffffff,cost:0},{id:'b1',name:'Золото',color:0xffd36a,cost:150},{id:'b2',name:'Неон',color:0x66fff0,cost:200},{id:'b3',name:'Кровь',color:0xff6a6a,cost:250}];
   const level=()=>1+Math.floor(Math.sqrt(Math.max(0,M.xp)/100));
-  function progress(id){const q=quests.find(x=>x.id===id),n=M.quests[id]||0;if(!q||n>=q.goal)return;M.quests[id]=n+1;if(n+1>=q.goal){M.coins+=q.reward;toast('Задание выполнено: '+q.title+' · +'+q.reward+' 🪙');}}
-  function checkAchievements(){achievements.forEach(a=>{if(!M.ach.includes(a.id)&&a.test()){M.ach.push(a.id);M.coins+=50;toast('🏆 '+a.title+' · +50 🪙');}});}
-  let lastGame='',lastReveal='',lastRodeo='',lastCallAt=0,hostId=null,settingsRequested=false;
+  function progress(id){const q=quests.find(x=>x.id===id),n=M.quests[id]||0;if(!q||n>=q.goal)return;M.quests[id]=n+1;if(n+1>=q.goal){M.coins+=q.reward;toast('Задание выполнено: '+q.title+' · +'+q.reward+' ◈');}}
+  function checkAchievements(){achievements.forEach(a=>{if(!M.ach.includes(a.id)&&a.test()){M.ach.push(a.id);M.coins+=50;toast('🏆 '+a.title+' · +50 ◈');}});}
+  let lastGame=M.lastGame||'',lastReveal='',lastRodeo='',lastCallAt=0,hostId=null,settingsRequested=false;
   const call=$('#callBtn');if(call)call.addEventListener('click',()=>{lastCallAt=Date.now();},true);
   socket.on('joined',()=>{settingsRequested=false;});
   socket.on('lobby',l=>{
@@ -38,7 +37,7 @@
   socket.on('gameState',st=>{
     if(!st)return;
     if(st.phase==='finished'&&st.gameId&&st.gameId!==lastGame){
-      lastGame=st.gameId;if(typeof profile!=='undefined'&&profile)M.coins=Number(profile.coins)||M.coins;const won=st.winnerId===selfId;M.matches++;M.xp+=won?120:50;M.coins+=won?60:20;progress('play');
+      lastGame=st.gameId;M.lastGame=lastGame;const won=st.winnerId===selfId;M.matches++;M.xp+=won?120:50;M.coins+=won?60:20;progress('play');
       if(won){M.wins++;progress('win');}toast(won?'Победа! +120 опыта':'Матч окончен · +50 опыта');checkAchievements();save();
     }
     const lp=st.lastPlay;
@@ -53,7 +52,7 @@
   const overlay=document.createElement('div');overlay.className='overlay';overlay.id='metaProfile';overlay.style.display='none';document.body.append(overlay);
   function drawProfile(){
     const L=level(),floor=(L-1)*(L-1)*100,next=L*L*100,pct=Math.max(0,Math.min(100,Math.round((M.xp-floor)/Math.max(1,next-floor)*100)));
-    overlay.innerHTML='<div class="modal"><div class="eyebrow">Профиль игрока</div><h1 style="font-size:34px">УРОВЕНЬ '+L+'</h1><div style="height:10px;border-radius:9px;background:#2a1f16;overflow:hidden;margin:8px 0"><i style="display:block;height:100%;width:'+pct+'%;background:linear-gradient(90deg,#ffd36a,#ff6a9a)"></i></div><p class="intro">Опыт '+M.xp+' / '+next+' · монеты 🪙 '+M.coins+'</p><div class="sectiontitle">Задания дня</div>'+quests.map(q=>'<p class="intro" style="text-align:left;margin:4px 0">'+((M.quests[q.id]||0)>=q.goal?'✅':'⬜')+' '+q.title+' ('+Math.min(q.goal,M.quests[q.id]||0)+'/'+q.goal+') · +'+q.reward+' 🪙</p>').join('')+'<div class="sectiontitle">Достижения</div>'+achievements.map(a=>'<p class="intro" style="text-align:left;margin:4px 0">'+(M.ach.includes(a.id)?'🏆':'🔒')+' '+a.title+'</p>').join('')+'<div class="sectiontitle">Рубашки карт</div><div class="row" id="metaBacks">'+backs.map(b=>'<button class="secondary" data-back="'+b.id+'">'+b.name+'<br><small>'+(M.owned.includes(b.id)?(M.selected===b.id?'✓ надето':'надеть'):b.cost+' 🪙')+'</small></button>').join('')+'</div><button class="primary" id="metaClose" style="width:100%;margin-top:12px">Закрыть</button></div>';
+    overlay.innerHTML='<div class="modal"><div class="eyebrow">Профиль игрока</div><h1 style="font-size:34px">УРОВЕНЬ '+L+'</h1><div style="height:10px;border-radius:9px;background:#2a1f16;overflow:hidden;margin:8px 0"><i style="display:block;height:100%;width:'+pct+'%;background:linear-gradient(90deg,#ffd36a,#ff6a9a)"></i></div><p class="intro">Опыт '+M.xp+' / '+next+' · жетоны заданий (локально) ◈ '+M.coins+'</p><div class="sectiontitle">Задания дня</div>'+quests.map(q=>'<p class="intro" style="text-align:left;margin:4px 0">'+((M.quests[q.id]||0)>=q.goal?'✅':'⬜')+' '+q.title+' ('+Math.min(q.goal,M.quests[q.id]||0)+'/'+q.goal+') · +'+q.reward+' ◈</p>').join('')+'<div class="sectiontitle">Достижения</div>'+achievements.map(a=>'<p class="intro" style="text-align:left;margin:4px 0">'+(M.ach.includes(a.id)?'🏆':'🔒')+' '+a.title+'</p>').join('')+'<div class="sectiontitle">Рубашки карт</div><div class="row" id="metaBacks">'+backs.map(b=>'<button class="secondary" data-back="'+b.id+'">'+b.name+'<br><small>'+(M.owned.includes(b.id)?(M.selected===b.id?'✓ надето':'надеть'):b.cost+' ◈')+'</small></button>').join('')+'</div><button class="primary" id="metaClose" style="width:100%;margin-top:12px">Закрыть</button></div>';
   }
   overlay.addEventListener('click',e=>{
     if(e.target.id==='metaClose'||e.target===overlay){overlay.style.display='none';return;}

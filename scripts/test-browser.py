@@ -1,0 +1,86 @@
+from playwright.sync_api import sync_playwright
+import argparse, json, os, threading
+from pathlib import Path
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+parser=argparse.ArgumentParser(description='Run the real client on Chromium with deterministic fake Socket.IO messages.')
+parser.add_argument('--browser',default=os.environ.get('CHROMIUM_PATH'),help='Path to Chromium, optional with installed Playwright browser')
+parser.add_argument('--screenshots',type=Path,help='Optional folder for visual inspection')
+args=parser.parse_args()
+public=Path(__file__).resolve().parents[1]/'public'
+stub=b"""
+window.__events={};window.__emitted=[];
+window.io=function(){return {id:'sock1',connected:true,on(name,fn){(__events[name]||=[]).push(fn);return this},emit(name,...args){__emitted.push([name,args]);if(name==='ping2'&&typeof args.at(-1)==='function')args.at(-1)();return this},io:{on(){}}}}
+window.__fire=function(name,data){for(const f of (__events[name]||[]))f(data)}
+"""
+class Handler(SimpleHTTPRequestHandler):
+ def do_GET(self):
+  if self.path.startswith('/socket.io/socket.io.js'):
+   self.send_response(200);self.send_header('Content-Type','application/javascript');self.end_headers();self.wfile.write(stub)
+  else: super().do_GET()
+ def log_message(self,*a): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(public)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+if args.screenshots: args.screenshots.mkdir(parents=True,exist_ok=True)
+url='http://127.0.0.1:'+str(server.server_port)+'/?perf=1'
+
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=args.browser,headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--in-process-gpu','--no-zygote'])
+ for mobile in (False,True):
+  ctx=browser.new_context(viewport={'width':390 if mobile else 960,'height':844 if mobile else 720},device_scale_factor=2,has_touch=mobile,is_mobile=mobile)
+  page=ctx.new_page();print('starting',mobile,flush=True)
+  errs=[]; logs=[]
+  page.on('pageerror',lambda e: errs.append(str(e)))
+  page.on('console',lambda m:logs.append(m.type+': '+m.text) if m.type in ('warning','error') else None)
+  page.route('https://**/*',lambda route:route.abort())
+  page.add_init_script("window.requestAnimationFrame=(f)=>{(window.__rafQueue||=[]).push(f);return window.__rafQueue.length};localStorage.setItem('agro_settings_v1',JSON.stringify({q:'low',fps:60,fov:90,battery:true}));localStorage.setItem('agro_account_prompted_v1','1')")
+  page.goto(url,wait_until='domcontentloaded',timeout=90000)
+  print('loaded',mobile, 'errors',errs,'console',logs[-10:],flush=True);page.wait_for_function("window.AgroPerf && window.AGRO_GUS_CHARACTER?.ready && window.AGRO_SAUL_CHARACTER?.ready",timeout=90000,polling=100)
+  print('assets ready',mobile,flush=True);page.wait_for_timeout(300)
+  page.wait_for_function("document.getElementById('heroPreviewName').textContent.length>0",timeout=30000,polling=100)
+  assert page.evaluate("document.getElementById('heroPreview').getContext('2d').getImageData(128,150,1,1).data[3]")>0
+  if args.screenshots: page.screenshot(path=str(args.screenshots/('home_mobile.png' if mobile else 'home_desktop.png')))
+  stats=lambda:page.evaluate("({fov:camera.fov,shadows:renderer.shadowMap.enabled,dpr:renderer.getPixelRatio(),aspect:camera.aspect,stats:AgroPerf.getStats(),error:window.__agroLastFrameError?.message,renderError:window.__agroRenderError?.message})")
+  before=stats();print("initial",before,flush=True); assert before['fov']==90 and not before['shadows'] and before['dpr']<=.82,before
+  page.set_viewport_size({'width':844 if mobile else 1050,'height':390 if mobile else 760})
+  page.wait_for_timeout(550)
+  after=stats();print("resized",after,flush=True);assert after['fov']==90 and not after['shadows'] and after['dpr']<=.82,after
+  page.evaluate("AgroSettings.setFov(81)")
+  page.wait_for_timeout(200)
+  assert stats()['fov']==81
+  page.evaluate("""()=>{let e=document.getElementById('sB');e.checked=false;e.dispatchEvent(new Event('input',{bubbles:true}));let q=document.getElementById('sQ');q.value='high';q.dispatchEvent(new Event('input',{bubbles:true}));}""")
+  high=stats();print("high",high,flush=True);assert high['shadows']==(not mobile),high
+  assert high['dpr']<= (1.08 if mobile else 1.38),high
+  # Four real character models plus GLB skin variants.
+  result=page.evaluate("""()=>{
+      const players=['walter','jesse','gus','saul'].map((character,i)=>({id:'p'+i,name:character,character,skin:['ivory','emerald','lawyer','royal'][i],alive:true,handCount:3,rides:0,fallAt:3,hand:[]}));
+      selfId='unseated';syncCharacters(players);
+      const models=[...actorModels.values()].map(r=>({character:r.player.character,glb:!!r.group.userData.glb,meshes:0,skin:r.player.skin,rig:!!r.group.userData.agroAnimRig,native:!!r.group.userData.nativePose, height:new THREE.Box3().setFromObject(r.group).getSize(new THREE.Vector3()).y}));
+      [...actorModels.values()].forEach((r,i)=>r.group.traverse(o=>{if(o.isMesh)models[i].meshes++}));
+      gameState={players,phase:'playing',currentId:'p0',gameId:'smoke',round:1};hideOverlay();return models;
+  }""")
+  print('models',result,flush=True);assert len(result)==4 and all(m['rig'] and m['meshes']>0 and m['height']>0.5 for m in result),result
+  assert result[2]['glb'] and result[3]['glb'] and result[2]['native'] and result[3]['native'],result
+  assert page.evaluate("[...actorModels.values()].slice(2).every(r=>r.group.userData.nativePose.meshes.every(m=>m.isSkinnedMesh&&m.material.skinning&&m.geometry.attributes.skinWeight.count===m.geometry.attributes.position.count))")
+  assert page.evaluate("actorModels.get('p0').group.userData.sittingLegs.visible && !actorModels.get('p0').group.userData.staticLegs.visible")
+  # Exercise rodeo transforms, restore and stable GLB height/skin on resync.
+  page.evaluate("startRodeoVisual({playerId:'p0',out:true});restoreRider(actorModels.get('p0'));rodeomotion=null")
+  assert page.evaluate("actorModels.get('p0').group.userData.sittingLegs.visible && !actorModels.get('p0').group.userData.staticLegs.visible")
+
+  # Verify original GLB geometry now uses normalized GPU skeletal weights.
+  page.evaluate("selfId='p0';syncCharacters(gameState.players)")
+  assert page.evaluate("!actorModels.get('p0').group.visible")
+  assert page.evaluate("Array.from(actorModels.values()).slice(2).every(r=>r.group.userData.nativePose.meshes.every(m=>{let w=m.geometry.attributes.skinWeight;for(let i=0;i<w.count;i++)if(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)>1e-5)return false;return true;}))")
+  assert page.evaluate("Array.from(actorModels.values()).slice(2).every(r=>{let rig=r.group.userData.nativePose,b=rig.arms[0].shoulder.rotation.x;AGRO_NATIVE_RIG.pose(rig,500,'cheer',.5);return Number.isFinite(rig.arms[0].shoulder.rotation.x)&&Math.abs(b-rig.arms[0].shoulder.rotation.x)>.1;})")
+  page.evaluate('animate3d()');print('rendered',flush=True);page.wait_for_timeout(200)
+  info=page.evaluate("({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frame:renderer.info.render.frame})")
+  print('info',info,flush=True)
+  if args.screenshots: page.screenshot(path=str(args.screenshots/('game_mobile.png' if mobile else 'game_desktop.png')))
+  # Account wallet UI, purchase event and guest balance isolation
+  wallet=page.evaluate("""()=>{const old=profile.coins;__fire('authOk',{token:'x',profile:{id:'u1',name:'Tester',wallet:{coins:500,crystals:40,owned:['classic'],skin:'classic'}}});renderGarage();const card=[...document.querySelectorAll('#skinGrid .skinCard')].find(b=>b.textContent.includes('Северная звезда'));card.click();const event=__emitted.filter(e=>e[0]==='walletAction').at(-1);__fire('walletResult',{ok:true,message:'ok',wallet:{coins:500,crystals:5,owned:['classic','ivory'],skin:'ivory'}});const result={event,wallet:AgroWallet.get(),old,guest:profile.coins};__fire('authOut',{});result.reset=AgroWallet.get()===null;return result}""")
+  assert wallet['wallet']['crystals']==5 and wallet['guest']==wallet['old'] and wallet['reset'] and wallet['event'][1][0]=={'action':'buy','skin':'ivory'},wallet
+  print(json.dumps({'mobile':mobile,'initial':before,'after_resize':after,'high':high,'models':result,'render_info':info,'wallet':wallet,'errors':errs,'console':logs[-20:]},ensure_ascii=False),flush=True)
+  assert not errs,errs
+  assert not stats().get('error') and not stats().get('renderError'),stats()
+  ctx.close()
+ browser.close()

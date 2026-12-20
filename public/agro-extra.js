@@ -14,11 +14,11 @@
   const $ = selector => document.querySelector(selector);
   const SETTINGS_KEY = 'agro_settings_v1';
   const STATS_KEY = 'agro_stats_v1';
-  const cores=Number(navigator.hardwareConcurrency)||8,memory=Number(navigator.deviceMemory)||8;
-  const mobileProfile=!!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)||(cores<=4&&memory<=4)||Math.min(window.innerWidth||0,window.innerHeight||0)<720;
+  const G = window.AgroGraphics;
+  const mobileProfile = !!window.__agroLowPowerDevice;
 
   let S = {
-    q: mobileProfile ? 'medium' : 'high', fps: mobileProfile ? 30 : 0, fov: 72, sens: 100, ui: 100,
+    q: mobileProfile ? 'medium' : 'high', fps: mobileProfile ? 30 : 0, fov: window.innerWidth/window.innerHeight<.9?84:72, sens: 100, ui: 100,
     tod: 'auto', rain: false, battery: false,
     hl: false, hn: false, hv: false, ht: false, hb: false
   };
@@ -28,13 +28,11 @@
     S = Object.assign(S, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
     ST = Object.assign(ST, JSON.parse(localStorage.getItem(STATS_KEY) || '{}'));
   } catch (_) {}
-  S.rain=false;
-  if (mobileProfile) { S.q='medium'; S.fps=30; }
 
   if (!['low','medium','high','ultra'].includes(S.q)) S.q = mobileProfile ? 'medium' : 'high';
   if (!['auto','eve','night','dawn'].includes(S.tod)) S.tod = 'auto';
   S.fps = [0,30,60].includes(Number(S.fps)) ? Number(S.fps) : 0;
-  S.fov = Math.max(58, Math.min(90, Number(S.fov) || 72));
+  S.fov = G.fov(S.fov);
   S.sens = Math.max(50, Math.min(200, Number(S.sens) || 100));
   S.ui = Math.max(70, Math.min(130, Number(S.ui) || 100));
   ['rain','battery','hl','hn','hv','ht','hb'].forEach(k => S[k] = !!S[k]);
@@ -62,10 +60,10 @@
     '#scene.agroTableJolt{animation:agroTableJolt .32s ease-out}@keyframes agroTableJolt{0%{transform:translate(0,0)}18%{transform:translate(-3px,2px)}38%{transform:translate(3px,-2px)}60%{transform:translate(-2px,-1px)}100%{transform:translate(0,0)}}';
   document.head.appendChild(style);
 
-  const grade = document.createElement('div');
+  const grade = document.getElementById('grade') || document.createElement('div');
   grade.id = 'grade';
   document.body.appendChild(grade);
-  const lightningOverlay = document.createElement('div');
+  const lightningOverlay = document.getElementById('agroLightning') || document.createElement('div');
   lightningOverlay.id = 'agroLightning';
   document.body.appendChild(lightningOverlay);
 
@@ -164,20 +162,28 @@
   }
 
   const qualityProfiles = {
-    low: { pixel: 1, shadows: false, dust: false, rain: 90 },
-    medium: { pixel: 1.2, shadows: true, dust: false, rain: 170 },
-    high: { pixel: 1.5, shadows: true, dust: true, rain: 280 },
-    ultra: { pixel: 1.85, shadows: true, dust: true, rain: 420 }
+    low: {rain:90}, medium: {rain:170}, high: {rain:280}, ultra: {rain:420}
   };
-  let currentShadowSetting = renderer.shadowMap.enabled;
-
+  const getPreferences = () => ({quality:S.q,battery:S.battery,fps:S.fps});
+  const getPolicy = () => G.policy(getPreferences(),mobileProfile);
+  function refreshPixelRatio() {
+    if(window.AgroPerf)window.AgroPerf.setPreferences(getPreferences());
+    else renderer.setPixelRatio(G.pixelRatio(getPreferences(),mobileProfile,window.devicePixelRatio));
+  }
+  function setFov(value) {
+    S.fov = G.fov(value);
+    if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
+    control('sV').value=String(S.fov);
+    save();
+  }
+  window.AgroSettings = {getPreferences,getPolicy,getSensitivity:()=>S.sens/100,getFov:()=>S.fov,setFov,refreshPixelRatio};
   function applySettings() {
-    const profile = qualityProfiles[S.q] || qualityProfiles.high;
-    const pixelCap = S.battery ? .82 : (mobileProfile ? 1.08 : profile.pixel);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelCap));
-    const shadowsAllowed = !mobileProfile && !S.battery && profile.shadows;
-    if (renderer.shadowMap.enabled !== shadowsAllowed) {
-      renderer.shadowMap.enabled = shadowsAllowed;
+    const profile=qualityProfiles[S.q];
+    const policy=getPolicy();
+    refreshPixelRatio();
+    if (renderer.shadowMap.enabled !== policy.shadows) {
+      renderer.shadowMap.enabled = policy.shadows;
+      renderer.shadowMap.needsUpdate = true;
       scene.traverse(obj => {
         if (obj.isMesh && obj.material) {
           const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -185,13 +191,8 @@
         }
       });
     }
-    currentShadowSetting = renderer.shadowMap.enabled;
-    if (window.AgroPerf && typeof window.AgroPerf.setPreferences === 'function') {
-      window.AgroPerf.setPreferences({ quality: S.q, battery: S.battery, fps: S.fps });
-    }
-    if (typeof dust !== 'undefined' && dust) dust.visible = !mobileProfile && !S.battery && profile.dust;
-    camera.fov = S.fov;
-    camera.updateProjectionMatrix();
+    if (typeof dust !== 'undefined' && dust) dust.visible = policy.dust;
+    if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
     document.documentElement.style.setProperty('--ui', String(S.ui / 100));
     document.body.classList.toggle('hl', S.hl);
     document.body.classList.toggle('hn', S.hn);
@@ -211,7 +212,7 @@
 
   overlay.addEventListener('input', event => {
     S.q = control('sQ').value;
-    S.fps = mobileProfile ? 30 : Number(control('sF').value);
+    S.fps = Number(control('sF').value);
     S.fov = Number(control('sV').value);
     S.sens = Number(control('sS').value);
     S.ui = Number(control('sU').value);
@@ -223,18 +224,6 @@
     S.hv = control('sHV').checked;
     S.ht = control('sHT').checked;
     S.hb = control('sHB').checked;
-    if (event.target.id === 'sB' && S.battery) {
-      S.q = 'low';
-      S.fps = 30;
-      fillSettings();
-    } else if (event.target.id === 'sB' && !S.battery) {
-      S.q = 'high';
-      S.fps = 0;
-      fillSettings();
-    } else if (event.target.id === 'sQ' || event.target.id === 'sF') {
-      S.battery = false;
-      control('sB').checked = false;
-    }
     save();
     applySettings();
     if (overlay.style.display !== 'none') fillSettings();
@@ -259,23 +248,6 @@
     topRight.prepend(settingsButton);
   }
 
-  /* Camera sensitivity multiplies the existing pointer orbit without replacing its handlers. */
-  const canvas = $('#scene');
-  let previousYaw = 0, previousPitch = 0;
-  canvas.addEventListener('pointerdown', () => {
-    previousYaw = orbitYaw;
-    previousPitch = orbitPitch;
-  }, true);
-  canvas.addEventListener('pointermove', () => {
-    const factor = S.sens / 100;
-    const yawDelta = orbitYaw - previousYaw;
-    const pitchDelta = orbitPitch - previousPitch;
-    orbitYaw = previousYaw + yawDelta * factor;
-    orbitPitch = Math.max(-.34, Math.min(.24, previousPitch + pitchDelta * factor));
-    previousYaw = orbitYaw;
-    previousPitch = orbitPitch;
-  });
-
   /* Day/night lighting */
   const hemisphereLights = [];
   const directionalLights = [];
@@ -284,9 +256,9 @@
     if (obj.isDirectionalLight) directionalLights.push({ light: obj, base: obj.intensity });
   });
   const dayProfiles = {
-    eve: { hemi: 0xbac9db, hemiI: 1.55, key: 0xffd5a0, keyI: 3.2, bg: 0x4b3528 },
-    night: { hemi: 0x91a6d0, hemiI: 1.22, key: 0x9bbcff, keyI: 2.55, bg: 0x28364c },
-    dawn: { hemi: 0xffb8cf, hemiI: 1.4, key: 0xffc19c, keyI: 2.9, bg: 0x4e3440 }
+    eve: { hemi: 0xbac9db, hemiI: .44, key: 0xffd5a0, keyI: 1.15, bg: 0x4b3528 },
+    night: { hemi: 0x91a6d0, hemiI: .35, key: 0x9bbcff, keyI: .83, bg: 0x28364c },
+    dawn: { hemi: 0xffb8cf, hemiI: .4, key: 0xffc19c, keyI: 1.05, bg: 0x4e3440 }
   };
   const colorTemp = new T.Color();
   let lightning = 0;
@@ -464,13 +436,10 @@
 
   /* Renderer extension: graphics, storm, fan, table impact and optional FPS cap. */
   const previousRender = renderer.render.bind(renderer);
-  let lastRenderedAt = 0;
   let previousFrameAt = performance.now();
 
   renderer.render = function(sceneArg, cameraArg) {
     const now = performance.now();
-    if (S.fps > 0 && lastRenderedAt && now - lastRenderedAt < (1000 / S.fps) - 1) return;
-    lastRenderedAt = now;
     const dt = Math.min(.08, Math.max(0, (now - previousFrameAt) / 1000));
     previousFrameAt = now;
 
@@ -480,12 +449,12 @@
         : S.tod;
       const profile = dayProfiles[todName] || dayProfiles.eve;
       hemisphereLights.forEach(entry => {
-        entry.light.color.lerp(colorTemp.setHex(profile.hemi), .02);
-        entry.light.intensity += (profile.hemiI - entry.light.intensity) * .02;
+        entry.light.color.lerp(colorTemp.setHex(profile.hemi), 1-Math.exp(-dt*1.2));
+        entry.light.intensity += (profile.hemiI - entry.light.intensity) * (1-Math.exp(-dt*1.2));
       });
       directionalLights.forEach(entry => {
-        entry.light.color.lerp(colorTemp.setHex(profile.key), .02);
-        entry.light.intensity += (profile.keyI - entry.light.intensity) * .02;
+        entry.light.color.lerp(colorTemp.setHex(profile.key), 1-Math.exp(-dt*1.2));
+        entry.light.intensity += (profile.keyI - entry.light.intensity) * (1-Math.exp(-dt*1.2));
       });
       if (scene.background && scene.background.isColor) scene.background.lerp(colorTemp.setHex(profile.bg), .02);
       if (scene.fog && scene.fog.color) scene.fog.color.lerp(colorTemp.setHex(profile.bg), .02);
@@ -513,7 +482,7 @@
         setTimeout(playThunder, 450 + Math.random() * 850);
       }
       lightning = Math.max(0, lightning - dt * 3.1);
-      lightningLight.intensity = lightning * 135;
+      lightningLight.intensity = lightning * 4;
       lightningOverlay.style.opacity = String(lightning * .36);
 
       if (cardStack) {
@@ -527,6 +496,5 @@
 
   fillSettings();
   applySettings();
-  setRainCount(!S.rain ? 0 : (S.battery ? 45 : (mobileProfile ? Math.min(60,(qualityProfiles[S.q] || qualityProfiles.medium).rain) : (qualityProfiles[S.q] || qualityProfiles.high).rain)));
-  applySettings();
+
 })();

@@ -9,9 +9,9 @@
   if (!renderer || typeof renderer.render !== 'function' ||
       typeof renderer.setPixelRatio !== 'function' || typeof THREE === 'undefined') return;
 
-  const PIXEL_CAP = { low: .82, medium: 1.08, high: 1.38, ultra: 1.6 };
+  const G = window.AgroGraphics;
+  const PIXEL_CAP = G.CAPS;
   const STORAGE_KEY = 'agro_settings_v1';
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const readSettings = () => {
     try {
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
@@ -30,21 +30,12 @@
       'html.agro-perf-lite .glow{filter:none!important;box-shadow:none!important}';
     document.head.appendChild(perfStyle);
   }
-  const cores = Number(navigator.hardwareConcurrency) || 8;
-  const memory = Number(navigator.deviceMemory) || 8;
-  const coarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const smallScreen = Math.min(window.innerWidth || 0, window.innerHeight || 0) < 720;
-  const weakDevice = (cores <= 4 && memory <= 4) || smallScreen || coarsePointer;
-  window.__agroLowPowerDevice = !!window.__agroLowPowerDevice || weakDevice;
-  document.documentElement.classList.toggle('agro-mobile-lite',weakDevice);
-  const baseDpr = Math.min(2, Number(window.devicePixelRatio) || 1);
-
-  let preferences = {
-    quality: Object.prototype.hasOwnProperty.call(PIXEL_CAP, saved.q) ? saved.q : (weakDevice ? 'medium' : 'high'),
-    battery: !!saved.battery,
-    fps: Object.prototype.hasOwnProperty.call(saved,'fps') && [0,30,60].includes(Number(saved.fps)) ? Number(saved.fps) : (weakDevice ? 30 : 0)
+  const weakDevice = !!window.__agroLowPowerDevice;
+  let preferences = window.AgroSettings?.getPreferences() || {
+    quality: Object.hasOwn(PIXEL_CAP,saved.q)?saved.q:(weakDevice?'medium':'high'),
+    battery:!!saved.battery,
+    fps:[0,30,60].includes(Number(saved.fps))?Number(saved.fps):(weakDevice?30:0)
   };
-  let pixelCap = preferences.battery ? 1 : PIXEL_CAP[preferences.quality];
   let scale = weakDevice ? 0.98 : 1;
   let tier = 0;
   let lastPixelRatio = 0;
@@ -56,8 +47,7 @@
   let lastQualityChange = 0;
   let shadowCounter = 0;
   let hudFrames = 0;
-  let hudAt = performance.now();
-  let lastHudAt = hudAt;
+  let lastHudAt = performance.now();
   let collected = false;
   const additiveObjects = [];
 
@@ -65,25 +55,24 @@
   const previousRender = renderer.render.bind(renderer);
 
   function targetFrameMs() {
-    return preferences.fps > 0 ? 1000 / preferences.fps : 1000 / 60;
+    const fps=G.policy(preferences,weakDevice).fps;
+    return fps>0?1000/fps:1000/60;
   }
 
   function effectivePixelRatio() {
-    const deviceCap = weakDevice ? 1.1 : baseDpr;
-    const requested = Math.min(baseDpr, pixelCap, deviceCap);
-    return Math.round(clamp(requested * scale, 0.72, deviceCap) * 20) / 20;
+    return G.pixelRatio(preferences,weakDevice,window.devicePixelRatio,scale);
   }
 
   function applyPixelRatio(force = false) {
     const next = effectivePixelRatio();
-    if (!force && Math.abs(next - lastPixelRatio) < 0.049) return;
+    if (!force && Math.abs(next-lastPixelRatio)<.009) return;
     lastPixelRatio = next;
     nativeSetPixelRatio(next);
   }
 
   // Any later resize/settings call is clamped by the adaptive quality controller.
   renderer.setPixelRatio = function setAdaptivePixelRatio() {
-    applyPixelRatio(true);
+    applyPixelRatio();
     return renderer;
   };
 
@@ -104,7 +93,7 @@
 
   function tierFor(value) {
     if (value >= 0.9) return 3;
-    if (value >= 0.72) return 2;
+    if (value > 0.78) return 2;
     return 1;
   }
 
@@ -211,6 +200,7 @@
   }
 
   function setPreferences(next = {}) {
+    const previous=JSON.stringify(preferences);
     if (Object.prototype.hasOwnProperty.call(next, 'quality') &&
         Object.prototype.hasOwnProperty.call(PIXEL_CAP, next.quality)) {
       preferences.quality = next.quality;
@@ -219,7 +209,11 @@
     if (Object.prototype.hasOwnProperty.call(next, 'fps') && [0, 30, 60].includes(Number(next.fps))) {
       preferences.fps = Number(next.fps);
     }
-    pixelCap = preferences.battery ? 1 : PIXEL_CAP[preferences.quality];
+    if(previous!==JSON.stringify(preferences)){
+      scale=weakDevice?.98:1;
+      lastFrameAt=0;samples=0;frameAverage=targetFrameMs();lastQualityChange=performance.now();
+      applyTier(true);
+    }
     applyPixelRatio();
   }
 
@@ -250,12 +244,13 @@
 
   window.AgroPerf = {
     setPreferences,
+    resize:()=>applyPixelRatio(),
     setQuality,
     resetAdaptiveQuality,
     getStats: () => ({
       quality: preferences.quality,
       battery: preferences.battery,
-      fpsLimit: preferences.fps,
+      fpsLimit: G.policy(preferences,weakDevice).fps,
       adaptiveScale: Number(scale.toFixed(3)),
       pixelRatio: lastPixelRatio,
       tier

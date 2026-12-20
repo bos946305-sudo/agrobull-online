@@ -22,7 +22,7 @@
   function clothFor(record){
     const char=record.player?.character||'walter';
     const colors={...palettes,...{}};
-    const color=colors[char]||({classic:0x513b2a,hazmat:0xb59b27,lawyer:0x702d45,neon:0x087a80,copper:0x8b4a2c,midnight:0x222b39}[record.player?.skin]||0x514034);
+    const color=record.player?.skin&&record.player.skin!=='classic'?(window.AgroCatalog?.get(record.player.skin)?.tint||colors[char]):(colors[char]||0x514034);
     const key='cloth-'+color;
     return materials[key]||(materials[key]=new T.MeshStandardMaterial({color,roughness:.84}));
   }
@@ -52,8 +52,8 @@
     putSegment(joint,[0,0,0],[0,-.035,.018],.011,.008,skin);
     return {pivot,joint};
   }
-  function makeArm(root,side,cloth,skin){
-    const shoulder=new T.Group();shoulder.position.set(side*.46,1.72,.1);root.add(shoulder);
+  function makeArm(root,side,cloth,skin,narrow){
+    const shoulder=new T.Group();shoulder.position.set(side*(narrow?.22:.40),1.72,.06);root.add(shoulder);
     const upperEnd=[side*.115,-.34,.13];
     putSegment(shoulder,[0,0,0],upperEnd,.125,.096,cloth);
     ball(shoulder,upperEnd,[.112,.112,.112],cloth);
@@ -96,20 +96,24 @@
     // Older Gus-only decorative cards are replaced with the same animated fan used by every actor.
     if(root.userData.gusCards&&root.userData.gusCards.parent){
       const old=root.userData.gusCards;
-      old.parent.remove(old);
+      old.parent.remove(old);root.userData.gusCards=null;
       old.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Array.isArray(o.material))o.material.dispose()});
     }
     const cloth=clothFor(record),skin=limbMaterial(skinByCharacter[record.player?.character]||0xb98261);
+    const native=window.AGRO_NATIVE_RIG?.attach(root,record.player?.character);
     const rig=new T.Group();rig.name='AGROBULL articulated character rig';
     // GLB wrappers are normalized by a model-specific scale. Counter-scale the overlay so
     // the hand rig stays in the same world units as the normalized 2.35-unit character.
     const sx=Math.abs(root.scale.x)||1,sy=Math.abs(root.scale.y)||1,sz=Math.abs(root.scale.z)||1;
     rig.scale.set(1/sx,1/sy,1/sz);
     root.add(rig);
-    const arms={left:makeArm(rig,-1,cloth,skin),right:makeArm(rig,1,cloth,skin)};
+    const narrow=['walter','jesse'].includes(record.player?.character);
+    const arms=native?null:{left:makeArm(rig,-1,cloth,skin,narrow),right:makeArm(rig,1,cloth,skin,narrow)};
+    if(native&&record.player?.character==='gus')rig.rotation.y=Math.PI;
+    if(native)window.AGRO_NATIVE_RIG.pose(native,performance.now());
     const cards=makeCardFan(rig);
-    const head=root.userData.head||root.getObjectByName('Guss Head')||root.getObjectByName('Gus Head')||root.getObjectByName('Head')||root.getObjectByName('head')||null;
-    root.userData.agroAnimRig={rig,arms,cards,head,headHome:head&&head.position?head.position.clone():null};
+    const head=native?null:(root.userData.head||root.getObjectByName('Guss Head')||root.getObjectByName('Gus Head')||root.getObjectByName('Head')||root.getObjectByName('head')||null);
+    root.userData.agroAnimRig={rig,arms,cards,head,headHome:head&&head.rotation?head.rotation.clone():null,native};
     record.animState={action:null};
   }
   const rank={idle:0,turn:1,play:2,challenge:3,plea:3,peek:3,react:4,ride:4,cheer:4};
@@ -156,7 +160,7 @@
   }
   function poseArm(arm,elapsed,type,p,side,active){
     const pulse=Math.sin(Math.PI*p),settle=1-smooth(p);
-    let sx=-.055+Math.sin(elapsed*1.15+side)*.018, sz=side*.055, ex=-.08, ez=side*.025, wx=0,wz=0;
+    let sx=-.66+Math.sin(elapsed*1.15+side)*.018, sz=side*.055, ex=-.38, ez=side*.025, wx=0,wz=0;
     if(type==='turn'){sx-=.20*pulse;sz+=side*.10*pulse;ex-=.10*pulse;}
     if(type==='play'){sx-=.55*pulse;sz+=side*.24*pulse;ex-=.44*pulse;wx+=.18*pulse;}
     if(type==='challenge'){sx-=.50*pulse;sz+=side*(side>0?-.24:.30)*pulse;ex-=.26*pulse;wz+=side*.14*pulse;}
@@ -187,16 +191,16 @@
         type=active.type;p=clamp((now-active.start)/active.duration);
         if(p>=1){r.animState.action=null;type='idle';p=1;}
       }
-      poseArm(rig.arms.left,now/1000,type,p,-1,active);
-      poseArm(rig.arms.right,now/1000,type,p,1,active);
+      if(rig.native)window.AGRO_NATIVE_RIG.pose(rig.native,now,type,p);
+      else {poseArm(rig.arms.left,now/1000,type,p,-1,active);poseArm(rig.arms.right,now/1000,type,p,1,active);}
       const cardCount=clamp(Number(r.player?.handCount)||0,0,3);
       rig.cards.cards.forEach((card,i)=>{card.visible=i<Math.ceil(cardCount);});
-      let z=.59,y=1.075,rx=-.08,rz=Math.sin(now*.0012)*.018;
+      let z=.57,y=1.53,rx=-.08,rz=Math.sin(now*.0012)*.018;
       if(type==='play'){const k=Math.sin(Math.PI*p);z+=.38*k; y-=.14*k;rx-=.85*k;rz+=.08*k;}
       if(type==='plea'){const k=Math.sin(Math.PI*p);z+=.06*k;y+=.13*k;rz+=.10*k;}
       if(type==='cheer'){const k=Math.sin(Math.PI*p);y+=.15*k;z+=.05*k;}
       if(type==='ride'){const k=Math.sin(now*.009)*.08;y+=k;}
-      rig.cards.group.position.set(0,y,z);rig.cards.group.rotation.set(rx,0,rz);
+      rig.cards.group.position.set(rig.native&&r.player.character==='saul'?-.35:0,y,z);rig.cards.group.rotation.set(rx,0,rz);
       if(rig.head&&rig.head.rotation){
         const home=rig.headHome||{x:0,y:0,z:0};
         const gesture=active?Math.sin(Math.PI*p):0;

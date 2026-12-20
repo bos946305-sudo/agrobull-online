@@ -27,21 +27,13 @@ module.exports = function attach(io, ctx = {}) {
         const r = roomFor(socket), s = r && SET.get(r.code);
         if (s && s.abilities === false) { socket.emit('roomError', { message: 'В этой комнате умения отключены.' }); return next(new Error('abilities-off')); }
       }
-      if (ev === 'startGame') {
-        next();
-        setTimeout(() => {
-          const r = roomFor(socket), s = r && SET.get(r.code);
-          if (r && r.game && s) r.players.forEach(p => { p.fallAt = s.fallMin + Math.floor(Math.random() * (s.fallMax - s.fallMin + 1)); });
-        }, 60);
-        return;
-      }
       next();
     });
 
     socket.on('getSettings', () => { const r = roomFor(socket); if (r) socket.emit('settings', SET.get(r.code) || def()); });
 
     socket.on('setSettings', (d = {}) => {
-      const r = roomFor(socket); if (!r || r.game || (r.dice && r.dice.phase !== 'finished') || socket.data.playerId !== r.hostId) return;
+      const r = roomFor(socket); if (!r || r.game || (r.dice && r.dice.phase !== 'finished') || (r.poker && r.poker.phase !== 'finished') || socket.data.playerId !== r.hostId) return;
       const lo = clamp(d.fallMin, 1, 5, 2), hi = clamp(d.fallMax, lo, 6, 5);
       const current = SET.get(r.code) || def();
       const mode = ['classic', 'double', 'chaos'].includes(d.mode) ? d.mode : current.mode;
@@ -63,7 +55,7 @@ module.exports = function attach(io, ctx = {}) {
     });
 
     socket.on('kick', (d = {}) => {
-      const r = roomFor(socket); if (!r || r.game || (r.dice && r.dice.phase !== 'finished') || socket.data.playerId !== r.hostId) return;
+      const r = roomFor(socket); if (!r || r.game || (r.dice && r.dice.phase !== 'finished') || (r.poker && r.poker.phase !== 'finished') || socket.data.playerId !== r.hostId) return;
       const p = r.players.find(x => x.id === d.id); if (!p || p.id === r.hostId) return;
       const s = io.sockets.sockets.get(p.socketId); if (!s) return;
       s.emit('kicked'); const h = s.listeners('leaveRoom')[0]; if (h) h();
