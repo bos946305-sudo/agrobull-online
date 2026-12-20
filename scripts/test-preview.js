@@ -82,7 +82,7 @@ function fixture(project,weak,legacy=false){
   MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},
   addEventListener:events.addEventListener.bind(events),
   fetch:async url=>{
-   const b=fs.readFileSync(path.join(project,'public',decodeURIComponent(url).replace(/^\//,'')));
+   const b=fs.readFileSync(path.join(project,'public',decodeURIComponent(url.split('?')[0]).replace(/^\//,'')));
    return {ok:true,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};
   }
  });

@@ -14,7 +14,7 @@
   }};
   async function load(){
    try{
-    template=await window.AGRO_LOAD_GLB('/models/'+file);
+    template=await window.AGRO_LOAD_GLB('/models/'+file+'?v=20261221-live');
     // The existing cloth swatches already contain a fine weave. Reuse those
     // exact textures as subtle height detail on capable GPUs, not on faces.
     if(!window.__agroLowPowerDevice)template.traverse(o=>{
