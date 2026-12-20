@@ -40,6 +40,11 @@
     root.traverse(o=>{
       if(!o.isMesh||!o.material||Array.isArray(o.material))return;
       const old=o.material;
+      if(/^AgroCloth/.test(old.name)){
+        if(!materials.has(old)){const next=old.clone();next.color.setHex(window.AgroCatalog.get(skin).tint).convertSRGBToLinear();if(/trim/i.test(old.name))next.color.multiplyScalar(.66);materials.set(old,next);}
+        o.material=materials.get(old);return;
+      }
+      if(character==='walter'||character==='jesse')return; // only named clothing is recolored; head, hair and skin stay untouched
       if(!old.map||character==='gus'&&!/suit|body/i.test(old.name+' '+o.name+' '+o.parent?.name))return;
       if(materials.has(old)){o.material=materials.get(old);return;}
       const next=old.clone();next.map=suitTexture(old.map,skin);next.needsUpdate=true;

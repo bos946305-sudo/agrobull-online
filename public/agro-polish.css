@@ -39,3 +39,20 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  #moreTray.open{display:grid}
  #moreTray .iconbtn{width:44px!important;height:44px!important;font-size:18px!important}
 }
+
+/* A mobile fitting room keeps the actual costume visible while browsing the catalog. */
+@media(max-width:600px) and (orientation:portrait){
+ #garageView .wardrobeLayout{grid-template-columns:1fr!important;gap:12px}
+ #garageView .characterPreview{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:46% minmax(0,1fr);align-items:center;padding:8px;gap:5px 9px;background:#141b19}
+ #garageView .characterPreview canvas{grid-row:1/span 4;width:100%;max-height:205px;object-fit:contain}
+ #garageView .characterPreview figcaption{grid-column:2;padding:5px;min-height:0}
+ #garageView .previewControls{grid-column:2;margin:3px 0}
+ #garageView #skinPreviewDetails{grid-column:2;margin:3px 0}
+ #garageView #skinConfirm{grid-column:2}
+ #garageView .skinGrid{gap:8px}
+}
+
+#garageView h1{font-size:clamp(32px,5vw,44px)!important;margin-top:4px}
+#garageView .intro{margin:5px auto 12px!important;max-width:95%!important}
+#garageView .characterPreview{position:sticky;top:0;align-self:start}
+@media(min-width:601px){#garageView .characterPreview canvas{max-height:245px;object-fit:contain}#garageView .characterPreview{padding:6px}}

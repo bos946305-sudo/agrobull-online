@@ -35,11 +35,17 @@ with sync_playwright() as p:
   page.route('https://**/*',lambda route:route.abort())
   page.add_init_script("window.requestAnimationFrame=(f)=>{(window.__rafQueue||=[]).push(f);return window.__rafQueue.length};localStorage.setItem('agro_settings_v1',JSON.stringify({q:'low',fps:60,fov:90,battery:true}));localStorage.setItem('agro_account_prompted_v1','1')")
   page.goto(url,wait_until='domcontentloaded',timeout=90000)
-  print('loaded',mobile, 'errors',errs,'console',logs[-10:],flush=True);page.wait_for_function("window.AgroPerf && window.AGRO_GUS_CHARACTER?.ready && window.AGRO_SAUL_CHARACTER?.ready",timeout=90000,polling=100)
+  print('loaded',mobile, 'errors',errs,'console',logs[-10:],flush=True);page.wait_for_function("window.AgroPerf && window.AGRO_GUS_CHARACTER?.ready && window.AGRO_SAUL_CHARACTER?.ready && window.AGRO_HUMAN_MODELS?.walter.ready && window.AGRO_HUMAN_MODELS?.jesse.ready",timeout=90000,polling=100)
   print('assets ready',mobile,flush=True);page.wait_for_timeout(300)
   page.wait_for_function("document.getElementById('heroPreviewName').textContent.length>0",timeout=30000,polling=100)
   assert page.evaluate("document.getElementById('heroPreview').getContext('2d').getImageData(128,150,1,1).data[3]")>0
   if args.screenshots: page.screenshot(path=str(args.screenshots/('home_mobile.png' if mobile else 'home_desktop.png')))
+  # Fitting room actually renders an unowned skin, including a different selected model.
+  page.evaluate("document.getElementById('garageBtn').click();document.getElementById('garageCharacter').value='jesse';document.getElementById('garageCharacter').dispatchEvent(new Event('change'));document.querySelector('[data-skin=obsidian]').click()")
+  page.wait_for_function("document.getElementById('garagePreviewName').textContent.includes('Джесси · Чёрный янтарь')",timeout=30000,polling=100)
+  assert page.evaluate("document.getElementById('garagePreview').getContext('2d').getImageData(128,150,1,1).data[3]===255 && walletView().skin==='classic' && walletView().coins===250 && document.getElementById('skinConfirm').disabled")
+  if args.screenshots: page.screenshot(path=str(args.screenshots/('garage_mobile.png' if mobile else 'garage_desktop.png')))
+  page.evaluate("document.getElementById('garageBack').click()")
   stats=lambda:page.evaluate("({fov:camera.fov,shadows:renderer.shadowMap.enabled,dpr:renderer.getPixelRatio(),aspect:camera.aspect,stats:AgroPerf.getStats(),error:window.__agroLastFrameError?.message,renderError:window.__agroRenderError?.message})")
   before=stats();print("initial",before,flush=True); assert before['fov']==90 and not before['shadows'] and before['dpr']<=.82,before
   page.set_viewport_size({'width':844 if mobile else 1050,'height':390 if mobile else 760})
@@ -60,25 +66,40 @@ with sync_playwright() as p:
       gameState={players,phase:'playing',currentId:'p0',gameId:'smoke',round:1};hideOverlay();return models;
   }""")
   print('models',result,flush=True);assert len(result)==4 and all(m['rig'] and m['meshes']>0 and m['height']>0.5 for m in result),result
-  assert result[2]['glb'] and result[3]['glb'] and result[2]['native'] and result[3]['native'],result
-  assert page.evaluate("[...actorModels.values()].slice(2).every(r=>r.group.userData.nativePose.meshes.every(m=>m.isSkinnedMesh&&m.material.skinning&&m.geometry.attributes.skinWeight.count===m.geometry.attributes.position.count))")
-  assert page.evaluate("actorModels.get('p0').group.userData.sittingLegs.visible && !actorModels.get('p0').group.userData.staticLegs.visible")
+  assert all(m['glb'] and m['native'] for m in result),result
+  assert page.evaluate("[...actorModels.values()].every(r=>r.group.userData.nativePose.meshes.every(m=>m.isSkinnedMesh&&m.material.skinning&&m.geometry.attributes.skinWeight.count===m.geometry.attributes.position.count))")
+  assert page.evaluate("actorModels.get('p0').group.userData.nativePose.seated && !actorModels.get('p0').group.userData.nativePose.riding")
   # Exercise rodeo transforms, restore and stable GLB height/skin on resync.
-  page.evaluate("startRodeoVisual({playerId:'p0',out:true});restoreRider(actorModels.get('p0'));rodeomotion=null")
-  assert page.evaluate("actorModels.get('p0').group.userData.sittingLegs.visible && !actorModels.get('p0').group.userData.staticLegs.visible")
+  page.evaluate("selfId='p0';startRodeoVisual({playerId:'p0',out:true});lastAnimationFrameAt=0;animate3d()")
+  assert page.evaluate("actorModels.get('p0').group.visible && actorModels.get('p0').group.userData.nativePose.riding && camera.position.distanceTo(bullRig.root.position)>4 && camera.fov===81")
+  if args.screenshots: page.screenshot(path=str(args.screenshots/('rodeo_mobile.png' if mobile else 'rodeo_desktop.png')))
+  page.evaluate("restoreRider(actorModels.get('p0'));rodeomotion=null")
+  assert page.evaluate("actorModels.get('p0').group.userData.nativePose.seated && !actorModels.get('p0').group.userData.nativePose.riding")
 
   # Verify original GLB geometry now uses normalized GPU skeletal weights.
   page.evaluate("selfId='p0';syncCharacters(gameState.players)")
   assert page.evaluate("!actorModels.get('p0').group.visible")
-  assert page.evaluate("Array.from(actorModels.values()).slice(2).every(r=>r.group.userData.nativePose.meshes.every(m=>{let w=m.geometry.attributes.skinWeight;for(let i=0;i<w.count;i++)if(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)>1e-5)return false;return true;}))")
-  assert page.evaluate("Array.from(actorModels.values()).slice(2).every(r=>{let rig=r.group.userData.nativePose,b=rig.arms[0].shoulder.rotation.x;AGRO_NATIVE_RIG.pose(rig,500,'cheer',.5);return Number.isFinite(rig.arms[0].shoulder.rotation.x)&&Math.abs(b-rig.arms[0].shoulder.rotation.x)>.1;})")
-  page.evaluate('animate3d()');print('rendered',flush=True);page.wait_for_timeout(200)
+  assert page.evaluate("['walter','jesse'].every(c=>{let a=createCharacter({character:c,skin:'classic'}),b=createCharacter({character:c,skin:'royal'}),x=a.getObjectByName('Head').children[0],y=b.getObjectByName('Head').children[0];let same=x.material===y.material,changed=a.getObjectByName('AgroCloth main').children[0].material.color.getHex()!==b.getObjectByName('AgroCloth main').children[0].material.color.getHex();AGRO_ASSETS.disposeActor(a);AGRO_ASSETS.disposeActor(b);return same&&changed})")
+  assert page.evaluate("Array.from(actorModels.values()).every(r=>r.group.userData.nativePose.meshes.every(m=>{let w=m.geometry.attributes.skinWeight;for(let i=0;i<w.count;i++)if(Math.abs(w.getX(i)+w.getY(i)+w.getZ(i)+w.getW(i)-1)>1e-5)return false;return true;}))")
+  assert page.evaluate("Array.from(actorModels.values()).every(r=>{let rig=r.group.userData.nativePose,b=rig.arms[0].shoulder.rotation.x;AGRO_NATIVE_RIG.pose(rig,500,'cheer',.5);return Number.isFinite(rig.arms[0].shoulder.rotation.x)&&Math.abs(b-rig.arms[0].shoulder.rotation.x)>.1;})")
+  page.evaluate('lastAnimationFrameAt=0;animate3d()');print('rendered',flush=True);page.wait_for_timeout(200)
   info=page.evaluate("({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,frame:renderer.info.render.frame})")
   print('info',info,flush=True)
   if args.screenshots: page.screenshot(path=str(args.screenshots/('game_mobile.png' if mobile else 'game_desktop.png')))
+  # Portrait and landscape HUD geometry, real client markup.
+  page.evaluate("document.body.classList.add('agro-game-active');gameState.players[0].hand=[{id:'a',icon:'🌽',name:'Кукуруза'},{id:'b',icon:'🐂',name:'Бык'},{id:'c',icon:'🥕',name:'Морковь'}];renderGameState(gameState);__fire('turnTimer',{id:'p0',deadline:Date.now()+17000});")
+  if mobile:
+   for width,height in [(390,844),(360,780),(844,390)]:
+    page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(200);page.evaluate('lastAnimationFrameAt=0;animate3d()')
+    hud=page.evaluate("""()=>{const a=document.querySelector('#leftpanel').getBoundingClientRect(),b=document.querySelector('#centerinfo').getBoundingClientRect(),c=document.querySelector('#agroTurnClock').getBoundingClientRect(),d=document.querySelector('#bottom').getBoundingClientRect(),e=document.querySelector('#agroSocialToggle').getBoundingClientRect();const overlap=(x,y)=>x.left<y.right&&x.right>y.left&&x.top<y.bottom&&x.bottom>y.top;return {playersStatus:overlap(a,b),clockContained:c.top>=b.top&&c.bottom<=b.bottom,socialControls:overlap(d,e)}}""")
+    print('HUD',width,height,hud,flush=True)
+    if args.screenshots: page.screenshot(path=str(args.screenshots/('hud_'+str(width)+'.png')))
+    assert not hud['playersStatus'] and hud['clockContained'] and not hud['socialControls'],hud
+  # Camera focus and reaction targeting must not trigger two actions on one tap.
+  assert page.evaluate("""()=>{const tags=document.querySelectorAll('.playerTag'),count=__emitted.filter(e=>e[0]==='emote').length;targetOrbitYaw=0;tags[1].click();const focused=Math.abs(targetOrbitYaw)>.2&&__emitted.filter(e=>e[0]==='emote').length===count;document.getElementById('emoT').click();document.querySelector('#emoRow button').click();const yaw=targetOrbitYaw;tags[2].click();const reacted=__emitted.filter(e=>e[0]==='emote').length===count+1&&targetOrbitYaw===yaw&&!AGRO_EMOTE_ARMED();document.getElementById('cameraReset').click();return focused&&reacted&&targetOrbitYaw===0}""")
   # Account wallet UI, purchase event and guest balance isolation
-  wallet=page.evaluate("""()=>{const old=profile.coins;__fire('authOk',{token:'x',profile:{id:'u1',name:'Tester',wallet:{coins:500,crystals:40,owned:['classic'],skin:'classic'}}});renderGarage();const card=[...document.querySelectorAll('#skinGrid .skinCard')].find(b=>b.textContent.includes('Северная звезда'));card.click();const event=__emitted.filter(e=>e[0]==='walletAction').at(-1);__fire('walletResult',{ok:true,message:'ok',wallet:{coins:500,crystals:5,owned:['classic','ivory'],skin:'ivory'}});const result={event,wallet:AgroWallet.get(),old,guest:profile.coins};__fire('authOut',{});result.reset=AgroWallet.get()===null;return result}""")
-  assert wallet['wallet']['crystals']==5 and wallet['guest']==wallet['old'] and wallet['reset'] and wallet['event'][1][0]=={'action':'buy','skin':'ivory'},wallet
+  wallet=page.evaluate("""()=>{const old=profile.coins;__fire('authOk',{token:'x',profile:{id:'u1',name:'Tester',wallet:{coins:500,crystals:40,owned:['classic'],skin:'classic'}}});renderGarage();const card=[...document.querySelectorAll('#skinGrid .skinCard')].find(b=>b.textContent.includes('Северная звезда'));const count=__emitted.filter(e=>e[0]==='walletAction').length;card.click();const preview=garageCandidate==='ivory'&&AgroWallet.get().crystals===40&&__emitted.filter(e=>e[0]==='walletAction').length===count;document.getElementById('skinConfirm').click();const event=__emitted.filter(e=>e[0]==='walletAction').at(-1);__fire('walletResult',{ok:true,message:'ok',wallet:{coins:500,crystals:5,owned:['classic','ivory'],skin:'ivory'}});const result={preview,event,wallet:AgroWallet.get(),old,guest:profile.coins};__fire('authOut',{});result.reset=AgroWallet.get()===null;return result}""")
+  assert wallet['preview'] and wallet['wallet']['crystals']==5 and wallet['guest']==wallet['old'] and wallet['reset'] and wallet['event'][1][0]=={'action':'buy','skin':'ivory'},wallet
   print(json.dumps({'mobile':mobile,'initial':before,'after_resize':after,'high':high,'models':result,'render_info':info,'wallet':wallet,'errors':errs,'console':logs[-20:]},ensure_ascii=False),flush=True)
   assert not errs,errs
   assert not stats().get('error') and not stats().get('renderError'),stats()

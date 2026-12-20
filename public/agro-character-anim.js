@@ -15,7 +15,7 @@
   const materials={};
   const skinMaterial=()=>materials.skin||(materials.skin=new T.MeshStandardMaterial({color:0xb98261,roughness:.78}));
   const goldMaterial=()=>materials.gold||(materials.gold=new T.MeshBasicMaterial({color:0xd8ad67,side:T.DoubleSide}));
-  const cardMaterial=()=>materials.card||(materials.card=new T.MeshBasicMaterial({color:0x682328,side:T.DoubleSide}));
+  const cardMaterial=()=>{if(materials.card)return materials.card;const c=document.createElement('canvas');c.width=128;c.height=192;const x=c.getContext('2d');x.fillStyle='#67272d';x.fillRect(0,0,128,192);x.strokeStyle='#d8ad67';x.lineWidth=4;x.strokeRect(9,9,110,174);x.lineWidth=1.5;for(let j=-192;j<320;j+=15){x.beginPath();x.moveTo(j,0);x.lineTo(j+192,192);x.stroke();}x.fillStyle='#30191c';x.fillRect(34,70,60,52);x.fillStyle='#f4d18e';x.font='bold 27px serif';x.textAlign='center';x.fillText('AG',64,105);const map=new T.CanvasTexture(c);map.encoding=T.sRGBEncoding;return materials.card=new T.MeshBasicMaterial({map,side:T.DoubleSide});};
   const cardFaceMaterial=()=>materials.cardFace||(materials.cardFace=new T.MeshBasicMaterial({color:0xf2e5cc,side:T.DoubleSide}));
   const palettes={walter:0x513b2a,jesse:0xd7a326,gus:0x202a36,saul:0x762d49};
   const skinByCharacter={walter:0xb98261,jesse:0xc58b69,gus:0xa97860,saul:0xc58e6b};
@@ -78,13 +78,9 @@
       const card=new T.Group();
       const border=new T.Mesh(sharedGeometry('fan-border',()=>new T.PlaneGeometry(.245,.355)),goldMaterial());
       const back=new T.Mesh(sharedGeometry('fan-card',()=>new T.PlaneGeometry(.225,.335)),cardMaterial());
-      const face=new T.Mesh(sharedGeometry('fan-face',()=>new T.PlaneGeometry(.19,.29)),cardFaceMaterial());
-      face.position.z=.004;
-      const pip=ball(card,[0,.065,.009],[.022,.022,.006],goldMaterial(),8);
-      card.add(border,back,face);
+      border.position.z=-.003;card.add(border,back);
       card.position.set((i-1)*.145,Math.abs(i-1)*-.018,Math.abs(i-1)*-.012);
       card.rotation.z=(i-1)*-.17;
-      card.userData.pip=pip;
       fan.add(card);cardList.push(card);
     }
     return {group:fan,cards:cardList};
@@ -195,11 +191,12 @@
       else {poseArm(rig.arms.left,now/1000,type,p,-1,active);poseArm(rig.arms.right,now/1000,type,p,1,active);}
       const cardCount=clamp(Number(r.player?.handCount)||0,0,3);
       rig.cards.cards.forEach((card,i)=>{card.visible=i<Math.ceil(cardCount);});
-      let z=.57,y=1.53,rx=-.08,rz=Math.sin(now*.0012)*.018;
+      let z=rig.native&&['walter','jesse'].includes(r.player.character)?.53:.57,y=rig.native&&['walter','jesse'].includes(r.player.character)?1.39:1.53,rx=-.08,rz=Math.sin(now*.0012)*.018;
       if(type==='play'){const k=Math.sin(Math.PI*p);z+=.38*k; y-=.14*k;rx-=.85*k;rz+=.08*k;}
       if(type==='plea'){const k=Math.sin(Math.PI*p);z+=.06*k;y+=.13*k;rz+=.10*k;}
       if(type==='cheer'){const k=Math.sin(Math.PI*p);y+=.15*k;z+=.05*k;}
       if(type==='ride'){const k=Math.sin(now*.009)*.08;y+=k;}
+      rig.cards.group.visible=!r.group.userData.nativePose?.riding;
       rig.cards.group.position.set(rig.native&&r.player.character==='saul'?-.35:0,y,z);rig.cards.group.rotation.set(rx,0,rz);
       if(rig.head&&rig.head.rotation){
         const home=rig.headHome||{x:0,y:0,z:0};

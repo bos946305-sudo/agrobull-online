@@ -115,15 +115,17 @@
     showEmoteHint.timer = setTimeout(() => bar.classList.remove('hint'), 2200);
   }
 
+  let emoteArmed=false;
+  window.AGRO_EMOTE_ARMED=()=>emoteArmed;
   function sendEmote(targetId) {
-    if (!gameState || !selfId || !targetId || targetId === selfId) return;
+    if (!emoteArmed || !gameState || !selfId || !targetId || targetId === selfId) return;
     const now = performance.now();
     if (now - lastSendAt < 700) return;
     if (!actorModels.has(targetId)) {
       showEmoteHint('Соперник пока не в сцене');
       return;
     }
-    lastSendAt = now;
+    lastSendAt = now;emoteArmed=false;
     throwEmote(selfId, targetId, selectedEmote);
     if (typeof socket !== 'undefined' && socket && socket.connected) {
       socket.emit('emote', { to: targetId, e: selectedEmote });
@@ -135,13 +137,13 @@
     const button = event.target.closest('button');
     if (!button) return;
     if (button.id === 'emoT') {
-      bar.classList.toggle('open');
+      bar.classList.toggle('open');if(!bar.classList.contains('open'))emoteArmed=false;
       if (bar.classList.contains('open')) showEmoteHint('Выбери эмоцию, затем тапни по сопернику');
       return;
     }
     const emoji = button.dataset.emoji;
     if (!EMOTES.includes(emoji)) return;
-    selectedEmote = emoji;
+    selectedEmote = emoji;emoteArmed=true;
     row.querySelectorAll('button').forEach(item => item.classList.toggle('on', item === button));
     showEmoteHint('Теперь тапни по сопернику');
   });
@@ -166,7 +168,7 @@
     canvas.addEventListener('pointerup', event => {
       const start = pointerDown;
       pointerDown = null;
-      if (!start || start.id !== event.pointerId ||
+      if (!emoteArmed || !start || start.id !== event.pointerId ||
           Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7 ||
           !gameState || typeof camera === 'undefined' || !camera) return;
       const raycaster = new THREE.Raycaster();

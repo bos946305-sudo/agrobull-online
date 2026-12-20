@@ -112,7 +112,8 @@
 
   function evaluate(now) {
     const target = targetFrameMs();
-    if (samples < 45 || now - lastEvaluation < 1000) return;
+    const severe=frameAverage>target*2.2;
+    if (samples < (severe?10:35) || now - lastEvaluation < (severe?400:900)) return;
     lastEvaluation = now;
 
     const slow = frameAverage > target * 1.16;
@@ -141,7 +142,7 @@
 
   function recordRenderedFrame(startedAt, cpuMs) {
     const now = startedAt;
-    if (!lastFrameAt || now - lastFrameAt > 250) {
+    if (!lastFrameAt) {
       lastFrameAt = now;
       frameAverage = targetFrameMs();
       cpuAverage = cpuMs;
@@ -149,7 +150,7 @@
       return;
     }
 
-    const delta = now - lastFrameAt;
+    const delta = Math.min(1000,now - lastFrameAt);
     lastFrameAt = now;
     frameAverage += (delta - frameAverage) * 0.08;
     cpuAverage += (cpuMs - cpuAverage) * 0.08;
@@ -174,7 +175,7 @@
   renderer.render = function adaptiveRender(sceneArg, cameraArg) {
     const shadowMap = renderer.shadowMap;
     if (shadowMap && shadowMap.enabled && shadowMap.autoUpdate === false) {
-      const interval = tier === 3 ? 1 : tier === 2 ? 2 : 3;
+      const interval = tier === 3 ? 2 : tier === 2 ? 3 : 5;
       if (++shadowCounter >= interval) {
         shadowCounter = 0;
         shadowMap.needsUpdate = true;
@@ -187,7 +188,7 @@
     const cpuMs = performance.now() - startedAt;
     const after = renderer.info && renderer.info.render ? renderer.info.render.frame : null;
 
-    if (before == null || after !== before) recordRenderedFrame(startedAt, cpuMs);
+    if(typeof gameState!=='undefined'&&!gameState){lastFrameAt=0;samples=0;}else if (before == null || after !== before) recordRenderedFrame(startedAt, cpuMs);
     return result;
   };
 

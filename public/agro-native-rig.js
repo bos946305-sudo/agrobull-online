@@ -1,4 +1,4 @@
-/* Model-specific lightweight GPU skinning for the two original, unrigged GLBs.
+/* Model-specific lightweight GPU skinning for the four AGROBULL GLBs.
    Only derived geometry is edited. Original model files, texture UVs and materials remain intact. */
 (function(){
  'use strict';
@@ -7,6 +7,8 @@
  const v=(x,y,z)=>new T.Vector3(x,y,z);
  const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
  const anchors={
+   walter:{head:[0,1.91,0],arms:[[[-.24,1.70,0],[-.33,1.39,.065],[-.29,1.22,.277]],[[.24,1.70,0],[.33,1.39,.065],[.29,1.22,.277]]]},
+   jesse:{head:[0,1.91,0],arms:[[[-.24,1.70,0],[-.33,1.39,.065],[-.29,1.22,.277]],[[.24,1.70,0],[.33,1.39,.065],[.29,1.22,.277]]]},
    gus:{head:[0,1.96,0],arms:[
      [[-.28,1.78,.035],[-.54,1.49,.015],[-.70,1.23,-.10]],
      [[.28,1.78,.035],[.54,1.49,.015],[.70,1.23,-.10]]
@@ -22,7 +24,7 @@
    root.updateMatrixWorld(true);
    const original=[];
    root.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&!o.parent?.name?.includes('cards')&&!o.parent?.parent?.name?.includes('cards'))original.push(o);});
-   const source=anchors[character],core=new T.Bone();core.name='AGROBULL model root';
+   const modern=character==="walter"||character==="jesse",source=anchors[character],core=new T.Bone();core.name='AGROBULL model root';
    root.add(core);
    const bones=[core];
    function bone(name,at,parent){
@@ -55,8 +57,8 @@
        const {x,y,z}=point;
        const side=x<source.head[0]?0:1,sign=side===0?-1:1;
        let influences=[[0,1]];
-       if(y>1.88){
-         const w=mesh.name.toLowerCase().includes('head')?1:smooth(1.88,2.02,y);
+       if(y>1.88||(modern&&/head|hair|hat|glasses/i.test(mesh.name))){
+         const w=(modern&&/head|hair|hat|glasses/i.test(mesh.name))||mesh.name.toLowerCase().includes('head')?1:smooth(1.88,2.02,y);
          influences=[[0,1-w],[1,w]];
        }else if(y<1.03){
          const hip=smooth(1.03,.79,y);
@@ -69,7 +71,8 @@
          let w=smooth(-.025,.13,lateral)*(1-smooth(1.78,1.93,y));
          if(character==='saul'&&side===0)w=Math.max(w,smooth(.16,.31,z)*smooth(.12,.24,-x));
          if(character==='saul'&&side===1)w=Math.max(w,smooth(.20,.39,x)*(1-smooth(1.67,1.84,y)));
-         const elbowWeight=character==='gus'?smooth(.39,.62,Math.abs(x)):side===0?smooth(.08,.27,z):smooth(.24,.47,x);
+         if(modern)w=Math.max(smooth(-.03,.07,lateral)*(1-smooth(1.65,1.82,y)),smooth(.14,.26,z)*smooth(.14,.20,Math.abs(x)));
+         const elbowWeight=modern?Math.max(smooth(1.49,1.34,y),smooth(.08,.24,z)):character==='gus'?smooth(.39,.62,Math.abs(x)):side===0?smooth(.08,.27,z):smooth(.24,.47,x);
          influences=[[0,1-w],[2+side*2,w*(1-elbowWeight)],[3+side*2,w*elbowWeight]];
        }
        for(let k=0;k<influences.length;k++){index[i*4+k]=influences[k][0];weights[i*4+k]=influences[k][1];}
@@ -90,17 +93,19 @@
  }
  function pose(rig,now,type='idle',p=1){
    if(!rig)return;
-   const t=now*.001,w=Math.sin(Math.PI*p),gus=rig.character==='gus',f=gus?-1:1;
+   const t=now*.001,w=Math.sin(Math.PI*p),gus=rig.character==='gus',modern=['walter','jesse'].includes(rig.character),f=gus?-1:1;
    rig.head.rotation.y=Math.sin(t*.85)*.028;
    rig.head.rotation.x=f*(type==='react'?-.095:type==='plea'?.075:0)*w;
    for(let i=0;i<2;i++){
      const s=i===0?-1:1,a=rig.arms[i],raise=type==='play'?.28:type==='challenge'?.16:type==='cheer'?.7:type==='plea'?.3:type==='ride'?.22:0;
-     a.shoulder.rotation.set(-f*(gus?.20:0)-f*raise*w,s*(gus?.37:.04)+s*.055*w,-s*(gus?.10:0)+s*Math.sin(t*1.2+i)*.025);
-     a.elbow.rotation.x=-f*((gus?.58:.05)+raise*w*.65);
+     a.shoulder.rotation.set(-f*(gus?.20:modern?.23:0)-f*raise*w,s*(gus?.37:.04)+s*.055*w,-s*(gus?.10:0)+s*Math.sin(t*1.2+i)*.025);
+     a.elbow.rotation.x=-f*((gus?.58:modern?.35:.05)+raise*w*.65);
      a.elbow.rotation.z=-s*(gus?.17:.025)+s*.04*w;
      const leg=rig.hips[i];
-     leg.hip.rotation.x=rig.seated?-f*.98:-f*.35;
-     leg.knee.rotation.x=rig.seated?f*1.10:f*.36;
+     leg.hip.rotation.x=rig.seated?-f*1.42:rig.riding?-f*.48:-f*.35;
+     leg.hip.position.x=s*(rig.riding?.20:.16);
+     leg.hip.rotation.z=rig.riding?s*.92:0;
+     leg.knee.rotation.x=rig.seated?f*1.38:rig.riding?f*.83:f*.36;
    }
  }
  window.AGRO_NATIVE_RIG={attach,pose};

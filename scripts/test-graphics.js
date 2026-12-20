@@ -68,6 +68,9 @@ for(const weak of [false,true]){
   assert(renderer.ratio<ratio);assert(renderer.ratio<=.82);assert.equal(camera.fov,81);
   assert.equal(renderer.shadowMap.enabled,false);
   assert.equal(c.AgroPerf.getStats().tier,1);
+  const stalled=fixture(weak,{q:"high",fps:60,fov:90,battery:false});const starting=stalled.renderer.ratio;
+  for(let i=0;i<16;i++)stalled.frame(330);
+  assert(stalled.renderer.ratio<starting,"severe repeated stalls must reduce DPR");
 }
 const gate=G.createFrameGate();
 for(let f=0,count=0;f<120;f++){

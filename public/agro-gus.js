@@ -149,7 +149,7 @@
     return root;
   }
 
-  function normalize(source){
+  function normalize(source,keepOrigin=false){
     source.updateMatrixWorld(true);
     const bounds=new THREE.Box3().setFromObject(source);
     const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
@@ -157,7 +157,7 @@
     const scale=2.35/size.y,wrapper=new THREE.Group(),fit=new THREE.Group();
     fit.scale.setScalar(scale);
     // The offsets use the same scale as the source mesh, so the character stays at its seat.
-    fit.position.set(-center.x*scale,-bounds.min.y*scale-.04,-center.z*scale);
+    fit.position.set(keepOrigin?0:-center.x*scale,-bounds.min.y*scale-.04,keepOrigin?0:-center.z*scale);
     fit.add(source);wrapper.add(fit);
     wrapper.updateMatrixWorld(true);
     wrapper.traverse(node=>{
@@ -177,6 +177,11 @@
     return wrapper;
   }
 
+  window.AGRO_LOAD_GLB=async function(url){
+    const response=await fetch(url,{cache:"force-cache"});if(!response.ok)throw new Error("HTTP "+response.status);
+    const {json,binary}=parse(await response.arrayBuffer());const model=normalize(await buildScene(json,binary),true);
+    model.userData={glb:true};window.AGRO_ASSETS?.share(model);return model;
+  };
   const api={
     ready:false,error:null,
     create(skinId='classic'){

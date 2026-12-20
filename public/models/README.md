@@ -1,10 +1,13 @@
-# AGROBULL 3D character models
+# AGROBULL — модели персонажей
 
-The Gustavo Fring loader requests this exact asset:
+- Gustavo_Fring (3).glb — предоставленная существующая модель Гуса, без изменения.
+- Saul_Goodman.glb — предоставленная существующая модель Сола, без изменения.
+- Walter.glb — новая оригинальная текстурированная модель Уолта (Хайзенберга).
+- Jesse.glb — новая оригинальная текстурированная модель Джесси.
 
-- `Gustavo_Fring.glb`
-
-Put the optimized, self-contained GLB in this folder as `public/models/Gustavo_Fring.glb`.
-It includes both head and suit textures, so no extra PNG files or external GLTF loader are needed.
-
-The app retains its procedural Gus fallback until the GLB asset is present.
+Модели самодостаточны: JPEG-текстуры встроены в GLB, не нужен внешний загрузчик
+или скачивание текстур с другого сервера. При сетевой ошибке работают прежние
+процедурные запасные персонажи. GPU-скелет создаётся из оригинальной сетки,
+не модифицирует исходный GLB. Исходник новых моделей:
+`scripts/build-original-models.py` и `assets-src/face-reference.jpg`.
+Python/Pillow/numpy нужны только для пересборки моделей, не для запуска игры.

@@ -99,14 +99,14 @@ body.agro-game-active #grade{display:none!important}
 /* Keep the top controls above the start-menu backdrop so every icon receives clicks. */
 #topbar{z-index:21}
 #topbar .topright{position:relative;z-index:22;pointer-events:auto}
-#topbar .topright button{pointer-events:auto;touch-action:manipulation}
+#leftpanel .playerTag{pointer-events:auto;cursor:pointer;touch-action:manipulation}.fittingLabel{display:block;font-size:11px;color:#d8c6aa;margin:0 0 5px}#garageCharacter{width:100%;margin-bottom:13px;padding:9px;background:#211911;color:#f4e2bc;border:1px solid #94734a;border-radius:9px}.previewControls{display:flex;gap:8px;margin:8px 0}.previewControls button{flex:1;padding:6px;min-height:32px}#skinPreviewDetails{font-size:11px;color:#d8c6aa;line-height:1.4;margin:8px 0}#skinConfirm{width:100%;font-size:12px;padding:10px 5px}.characterPreview canvas{touch-action:pan-y;cursor:grab}.skinCard.selected{outline:2px solid #e6b96f;outline-offset:-2px}#topbar .topright button{pointer-events:auto;touch-action:manipulation}
 /* The trophy profile and account/settings dialogs must sit above the header. */
 #metaProfile{z-index:70}
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas><div id="vignette"></div><div id="filmgrain" aria-hidden="true"></div><div id="rotate">ПОВЕРНИ ТЕЛЕФОН ГОРИЗОНТАЛЬНО<br><small style="display:block;font:11px Inter;margin-top:10px;letter-spacing:0;color:#c5af91">AGROBULL создан для альбомного режима</small></div>
-<div id="topbar"><div class="brand">AGROBULL<small>3D ONLINE RODEO</small></div><div class="topright"><div class="pill">🪙 <b id="coinCount">250</b></div><div class="pill" id="topCrystalPill" hidden>💎 <b id="topCrystals">0</b></div><div class="pill" id="roomPill" style="display:none">КОМНАТА <b id="roomPillCode">----</b></div><button class="iconbtn" id="helpBtn" title="Правила">?</button></div></div>
+<div id="topbar"><div class="brand">AGROBULL<small>3D ONLINE RODEO</small></div><div class="topright"><div class="pill">🪙 <b id="coinCount">250</b></div><div class="pill" id="topCrystalPill" hidden>💎 <b id="topCrystals">0</b></div><div class="pill" id="roomPill" style="display:none">КОМНАТА <b id="roomPillCode">----</b></div><button class="iconbtn" id="cameraReset" title="Камера по центру (R)" aria-label="Камера по центру">⌖</button><button class="iconbtn" id="helpBtn" title="Правила">?</button></div></div>
 <div id="leftpanel"></div>
 <div id="centerinfo"><div class="glass"><div class="cropname" id="cropName">АГРОБАР</div><div class="statusline" id="statusLine">Создай комнату или присоединись к друзьям</div></div></div><div id="lastCards"></div>
 <div id="bottom"><div class="hand" id="hand"></div><div class="skillControls" id="skillControls"></div><div class="controls"><button class="action" id="playBtn" title="Enter — выложить карты" disabled>Выложить</button><button class="action danger" id="callBtn" title="B — проверить блеф" disabled>Врёшь!</button></div><div class="hint" id="hint">Выбери до 3 карт и сделай ход</div></div>
@@ -126,7 +126,7 @@ body.agro-game-active #grade{display:none!important}
   <div class="footnote">Нужно от 2 до 4 игроков. Хост запускает игру, когда все готовы.</div>
 </div>
 <div class="modal" id="garageView">
-  <div class="eyebrow">Персонализация персонажа</div><h1>ГАРДЕРОБ</h1><p class="intro">Выбери образ. Монеты и кристаллы аккаунта сохраняются на сервере.</p><div class="pill" style="justify-content:center;margin-bottom:13px">Баланс: 🪙 <b id="garageCoins">250</b> · 💎 <b id="garageCrystals">0</b></div><div class="wardrobeLayout"><figure class="characterPreview"><canvas id="garagePreview" width="256" height="300" aria-label="3D-модель с выбранным скином"></canvas><figcaption id="garagePreviewName"></figcaption></figure><div class="skinGrid" id="skinGrid"></div></div><button class="secondary" id="garageBack" style="width:100%;margin-top:13px">Назад</button><div class="footnote"><span id="walletNote">Гостевой гардероб хранится на этом устройстве. Войди для серверного кошелька и кристаллов.</span></div>
+  <div class="eyebrow">Персонализация персонажа</div><h1>ГАРДЕРОБ</h1><p class="intro">Выбери образ. Монеты и кристаллы аккаунта сохраняются на сервере.</p><div class="pill" style="justify-content:center;margin-bottom:13px">Баланс: 🪙 <b id="garageCoins">250</b> · 💎 <b id="garageCrystals">0</b></div><label class="fittingLabel" for="garageCharacter">Персонаж для примерки</label><select id="garageCharacter" aria-label="Персонаж для примерки"><option value="walter">Хайзенберг</option><option value="jesse">Джесси</option><option value="gus">Гас Фринг</option><option value="saul">Сол Гудман</option></select><div class="wardrobeLayout"><figure class="characterPreview"><canvas id="garagePreview" width="256" height="300" aria-label="3D-модель с выбранным скином"></canvas><figcaption id="garagePreviewName"></figcaption><div class="previewControls"><button class="secondary" id="skinPrevious" aria-label="Повернуть влево">‹</button><button class="secondary" id="skinNext" aria-label="Повернуть вправо">›</button></div><div id="skinPreviewDetails" aria-live="polite"></div><button class="primary" id="skinConfirm">Надето</button></figure><div class="skinGrid" id="skinGrid"></div></div><button class="secondary" id="garageBack" style="width:100%;margin-top:13px">Назад</button><div class="footnote"><span id="walletNote">Гостевой гардероб хранится на этом устройстве. Войди для серверного кошелька и кристаллов.</span></div>
 </div>
 <div class="modal" id="resultView"><div class="eyebrow">Раунд завершён</div><h1 id="resultTitle">ПОБЕДА</h1><p class="intro" id="resultText"></p><div class="pill" style="justify-content:center">Награда: 🪙 <b id="rewardText">+0</b></div><button class="primary" id="resultBack" style="width:100%;margin-top:17px">В меню</button></div>
 </div>
@@ -160,27 +160,34 @@ function updateCoins(){const w=walletView();$('#coinCount').textContent=w.coins;
 function notify(message){const t=$('#toast');t.textContent=message;t.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.classList.remove('show'),2600)}
 function currentCharacter(){return characters.find(c=>c.id===profile.character)||characters[0]}
 function renderCharacters(){const root=$('#charGrid');root.innerHTML='';characters.forEach(c=>{const b=document.createElement('button');b.className='choice'+(profile.character===c.id?' selected':'');b.innerHTML=`<span class="portrait">${c.emoji}</span><span><b>${c.name}</b><small>${c.sub}</small></span>`;b.onclick=()=>{profile.character=c.id;saveProfile();renderCharacters();};root.append(b)})}
+let garageCandidate=null,garageCharacter=null;
+$('#garageCharacter').onchange=()=>{garageCharacter=$('#garageCharacter').value;window.AGRO_PREVIEW?.refresh()};
 function renderGarage(){
  const root=$('#skinGrid');root.replaceChildren();const w=walletView();
  $('#walletNote').textContent=accountWallet?'Награды за рейтинговые матчи: победа +80 🪙 / +4 💎, поражение +20 🪙 / +1 💎. Дневной лимит пары — 5 матчей.':'Гостевой гардероб — локальный. Войди в аккаунт для кристаллов и синхронизации.';
+ const candidate=AgroCatalog.get(garageCandidate)||AgroCatalog.get(w.skin);
+ const confirm=$('#skinConfirm'),owned=w.owned.includes(candidate.id),active=w.skin===candidate.id;
+ $('#skinPreviewDetails').textContent=candidate.desc+' · '+(owned?'В коллекции':(candidate.currency==='crystals'?'💎 ':'🪙 ')+candidate.price);
+ confirm.textContent=active?'Надето':owned?'Надеть':!accountWallet&&candidate.currency==='crystals'?'Войди для покупки':w[candidate.currency]<candidate.price?'Не хватает средств':'Купить · '+(candidate.currency==='crystals'?'💎 ':'🪙 ')+candidate.price;
+ confirm.disabled=walletPending||active||(!owned&&(!accountWallet&&candidate.currency==='crystals'||w[candidate.currency]<candidate.price));
+ confirm.onclick=()=>{
+  if(confirm.disabled)return;
+  if(accountWallet){
+   if(!socket?.connected)return notify('Нет соединения с сервером');
+   walletPending=true;renderGarage();socket.emit('walletAction',{action:owned?'equip':'buy',skin:candidate.id});
+   clearTimeout(walletTimer);walletTimer=setTimeout(()=>{walletPending=false;renderGarage();notify('Ответ сервера задерживается. Проверь баланс.')},7000);return;
+  }
+  if(owned){profile.skin=candidate.id;saveProfile();renderGarage()}
+  else if(candidate.currency==='coins'&&profile.coins>=candidate.price){profile.coins-=candidate.price;profile.owned.push(candidate.id);profile.skin=candidate.id;saveProfile();renderGarage();notify('Новый скин открыт!')}
+ };
  skins.forEach(s=>{
   const owned=w.owned.includes(s.id),active=w.skin===s.id,b=document.createElement('button');
-  b.className='skinCard'+(active?' selected':'');b.disabled=walletPending||(!accountWallet&&s.currency==='crystals');
-  b.innerHTML=`<div class="skinSwatch" style="background:${s.color}"><span class="skinEmblem">AG</span></div><b>${s.name}</b><small>${s.desc}</small><div class="buy">${active?'НАДЕТО':owned?'ВЫБРАТЬ':!accountWallet&&s.currency==='crystals'?'НУЖЕН АККАУНТ':`${s.currency==='crystals'?'💎':'🪙'} ${s.price} — КУПИТЬ`}</div>`;
-  b.onclick=()=>{
-   if(active||walletPending)return;
-   if(accountWallet){
-    if(!socket?.connected)return notify('Нет соединения с сервером');
-    if(!owned&&w[s.currency]<s.price)return notify('Недостаточно средств');
-    walletPending=true;renderGarage();socket.emit('walletAction',{action:owned?'equip':'buy',skin:s.id});
-    clearTimeout(walletTimer);walletTimer=setTimeout(()=>{walletPending=false;renderGarage();notify('Ответ сервера задерживается. Проверь баланс.')},7000);return;
-   }
-   if(owned){profile.skin=s.id;saveProfile();renderGarage()}
-   else if(s.currency==='coins'&&profile.coins>=s.price){profile.coins-=s.price;profile.owned.push(s.id);profile.skin=s.id;saveProfile();renderGarage();notify('Новый скин открыт!')}
-   else notify('Не хватает монет. Побеждай в матчах!');
-  };root.append(b);
+  b.className='skinCard'+(candidate.id===s.id?' selected':'');b.setAttribute('aria-pressed',String(candidate.id===s.id));b.dataset.skin=s.id;
+  b.innerHTML=`<div class="skinSwatch" style="background:${s.color}"><span class="skinEmblem">AG</span></div><b>${s.name}</b><small>${s.desc}</small><div class="buy">${active?'НАДЕТО':owned?'В КОЛЛЕКЦИИ':`${s.currency==='crystals'?'💎':'🪙'} ${s.price}`}</div>`;
+  b.onclick=()=>{garageCandidate=s.id;renderGarage();window.AGRO_PREVIEW?.refresh()};root.append(b);
  });
 }
+
 function setAccountWallet(value){
  accountWallet=value&&typeof value==='object'?{coins:Math.max(0,Number(value.coins)||0),crystals:Math.max(0,Number(value.crystals)||0),owned:AgroCatalog.owned(value.owned),skin:AgroCatalog.equipped(value.skin,value.owned)}:null;
  updateCoins();renderGarage();
@@ -191,7 +198,7 @@ function showView(name){['homeView','roomView','garageView','resultView'].forEac
 function hideOverlay(){$('#mainOverlay').style.display='none'}
 renderCharacters();renderGarage();updateCoins();$('#playerName').value=profile.name;
 $('#playerName').addEventListener('change',()=>{profile.name=$('#playerName').value.trim().slice(0,18)||'Игрок';saveProfile()});
-$('#garageBtn').onclick=()=>{renderGarage();showView('garageView')};$('#garageBack').onclick=()=>showView(room?'roomView':'homeView');
+$('#garageBtn').onclick=()=>{garageCandidate=walletView().skin;garageCharacter=profile.character;$('#garageCharacter').value=garageCharacter;renderGarage();showView('garageView')};$('#garageBack').onclick=()=>showView(room?'roomView':'homeView');
 
 function connect(){
  if(typeof io!=='function'){$('#connectionStatus').textContent='Не удалось загрузить Socket.IO. Запусти проект через npm start.';return}
@@ -223,7 +230,7 @@ function addSkillTarget(root,label,targets,onChoose,disabled=false){const select
 
 function renderGameState(state){
  const p=state.players||[],me=p.find(x=>x.id===selfId),isMyTurn=state.currentId===selfId&&state.phase==='playing';
- $('#leftpanel').innerHTML='';const canPeek=!!(me&&me.ability?.id==='peek'&&!me.abilityUsed&&me.alive&&state.phase==='playing');p.forEach(pl=>{const ch=characters.find(c=>c.id===pl.character)||characters[0],tag=document.createElement('div');tag.className='playerTag'+(pl.id===state.currentId?' active':'')+(!pl.alive?' dead':'')+(canPeek&&pl.id!==selfId&&pl.alive&&pl.handCount>0?' peekTarget':'');tag.innerHTML=`<span class="face">${ch.emoji}</span><span class="pmeta"><strong>${escapeHtml(pl.name)} ${pl.id===selfId?'(ты)':''}</strong><small>${pl.alive?`${pl.handCount} карт • ${pl.rides}/${pl.fallAt} выездов`:'ВЫБЫЛ'}</small></span><span class="rides">${pl.id===state.currentId?'ХОД':''}</span>`;if(canPeek&&pl.id!==selfId&&pl.alive&&pl.handCount>0){tag.title='Нажми, чтобы подглядеть карты';tag.onclick=()=>socket.emit('useAbility',{type:'peek',targetId:pl.id})}$('#leftpanel').append(tag)});
+ $('#leftpanel').innerHTML='';const canPeek=!!(me&&me.ability?.id==='peek'&&!me.abilityUsed&&me.alive&&state.phase==='playing');p.forEach(pl=>{const ch=characters.find(c=>c.id===pl.character)||characters[0],tag=document.createElement('div');tag.className='playerTag'+(pl.id===state.currentId?' active':'')+(!pl.alive?' dead':'')+(canPeek&&pl.id!==selfId&&pl.alive&&pl.handCount>0?' peekTarget':'');tag.innerHTML=`<span class="face">${ch.emoji}</span><span class="pmeta"><strong>${escapeHtml(pl.name)} ${pl.id===selfId?'(ты)':''}</strong><small>${pl.alive?`${pl.handCount} карт • ${pl.rides}/${pl.fallAt} выездов`:'ВЫБЫЛ'}</small></span><span class="rides">${pl.id===state.currentId?'ХОД':''}</span>`;if(canPeek&&pl.id!==selfId&&pl.alive&&pl.handCount>0){tag.title='Нажми, чтобы подглядеть карты';tag.onclick=()=>{if(!window.AGRO_EMOTE_ARMED?.())socket.emit('useAbility',{type:'peek',targetId:pl.id})}}else{tag.title='Повернуть камеру к игроку';tag.onclick=()=>{if(!window.AGRO_EMOTE_ARMED?.())focusSeat(pl.id)}}tag.tabIndex=0;tag.setAttribute('role','button');tag.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();tag.click()}};$('#leftpanel').append(tag)});
  $('#cropName').textContent=state.table?`${state.table.icon} ${state.table.name}`:`РАУНД ${state.round||1}`;
  const last=state.lastPlay,actor=last&&p.find(x=>x.id===last.playerId);
  const challengePending=!!(state.begging&&state.begging.status==='pending'&&Number(state.begging.expiresAt)>Date.now());
@@ -348,7 +355,7 @@ function createRoom(){
   // Drag to orbit, wheel to zoom. Pointer events work for both mouse and touch.
   const canvas=$('#scene');
   canvas.addEventListener('pointerdown',e=>{if(e.button!==0||dragPointer!==null)return;dragPointer=e.pointerId;lastPointerX=e.clientX;lastPointerY=e.clientY;canvas.setPointerCapture?.(e.pointerId)});
-  canvas.addEventListener('pointermove',e=>{if(dragPointer!==e.pointerId)return;const dx=e.clientX-lastPointerX,dy=e.clientY-lastPointerY;lastPointerX=e.clientX;lastPointerY=e.clientY;const sens=window.AgroSettings?.getSensitivity()||1;targetOrbitYaw-=dx*.006*sens;targetOrbitPitch=Math.max(-.34,Math.min(.24,targetOrbitPitch-dy*.0038*sens))});
+  canvas.addEventListener('pointermove',e=>{if(dragPointer!==e.pointerId)return;const dx=e.clientX-lastPointerX,dy=e.clientY-lastPointerY;lastPointerX=e.clientX;lastPointerY=e.clientY;const sens=window.AgroSettings?.getSensitivity()||1;targetOrbitYaw=Math.max(-1.25,Math.min(1.25,targetOrbitYaw-dx*.006*sens));targetOrbitPitch=Math.max(-.23,Math.min(.16,targetOrbitPitch-dy*.0038*sens))});
   const endOrbit=e=>{if(dragPointer===e.pointerId)dragPointer=null};
   ['pointerup','pointercancel','lostpointercapture'].forEach(event=>canvas.addEventListener(event,endOrbit));
   window.addEventListener('blur',()=>{dragPointer=null});
@@ -398,7 +405,7 @@ function createRoom(){
  for(let i=0;i<(lowPower?24:48);i++){const a=i/(lowPower?24:48)*Math.PI*2;mesh(scene,new THREE.SphereGeometry(.035,8,6),brass,[Math.cos(a)*2.25,1.42,Math.sin(a)*2.25-.4])}
  cardStack=new THREE.Group();cardStack.position.set(0,1.47,-.4);scene.add(cardStack);
  // Seats and saloon back bar.
- for(let i=0;i<4;i++){const seat=seatPositionsFor(4)[i],x=seat[0],z=seat[2]-.4;const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=Math.atan2(-x,-z-.4);chairs.push(chair);scene.add(chair);mesh(chair,new THREE.BoxGeometry(.85,.16,.82),mat(0x493022,.82),[0,.78,0]);mesh(chair,new THREE.BoxGeometry(.84,1.15,.14),mat(0x3a261c,.85),[0,1.31,-.34]);for(const dx of [-.32,.32])for(const dz of [-.29,.29])rod(chair,[dx,.05,dz],[dx,.8,dz],.055,mat(0x5a3821,.65));}
+ for(let i=0;i<4;i++){const seat=seatPositionsFor(4)[i],x=seat[0],z=seat[2]-.4;const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=Math.atan2(-x,-z-.4);chairs.push(chair);scene.add(chair);mesh(chair,new THREE.BoxGeometry(.85,.14,.76),mat(0x493022,.82),[0,.70,0]);mesh(chair,new THREE.BoxGeometry(.84,1.15,.14),mat(0x3a261c,.85),[0,1.23,-.31]);for(const dx of [-.32,.32])for(const dz of [-.29,.29])rod(chair,[dx,.05,dz],[dx,.7,dz],.055,mat(0x5a3821,.65));}
  for(let i=0;i<5;i++){mesh(scene,new THREE.BoxGeometry(1.1,.2,.45),wood,[-5+i*2.45,1.1,-11.5]);mesh(scene,new THREE.BoxGeometry(.09,1.9,.09),brass,[-5+i*2.45,2,-11.5])}
  makeSaloonAtmosphere(wood,brass);
  makeLogoSign();makeFirstPersonArms();makeBull();makeDust();window.AGRO_ASSETS?.batchGroup(scene);worldReady=true;window.addEventListener('resize',resize3d);animate3d();
@@ -477,11 +484,11 @@ function makeSaloonAtmosphere(wood,brass){
 function makeLogoSign(){const c=document.createElement('canvas');c.width=1200;c.height=300;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,1200,300);g.addColorStop(0,'#071b24');g.addColorStop(.5,'#142c31');g.addColorStop(1,'#321522');x.fillStyle=g;x.fillRect(0,0,1200,300);x.strokeStyle='#d9a95d';x.lineWidth=14;x.strokeRect(14,14,1172,272);x.strokeStyle='#24b7bb';x.lineWidth=4;x.strokeRect(34,34,1132,232);x.textAlign='center';x.textBaseline='middle';x.font='900 138px Impact,Arial Black,sans-serif';x.shadowColor='#29c5c7';x.shadowBlur=28;x.fillStyle='#f2d18a';x.fillText('AGROBULL',600,151);x.shadowBlur=0;x.font='700 28px Arial,sans-serif';x.fillStyle='#6fe0d8';x.fillText('3D ONLINE RODEO',600,236);const tex=new THREE.CanvasTexture(c);tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const panel=mesh(scene,new THREE.BoxGeometry(7.2,1.9,.16),mat(0x101b20,.32,.65),[0,4.25,-13.78]);panel.material.emissive=new THREE.Color(0x06191d);panel.material.emissiveIntensity=.38;const face=new THREE.Mesh(new THREE.PlaneGeometry(6.95,1.72),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));face.position.set(0,4.25,-13.68);scene.add(face)}
 function makeFirstPersonArms(){
  const sleeve=mat(0x23494b,.86,.02),cuff=mat(0x20262a,.82,.02),skin=mat(0xc18c70,.83),nail=mat(0xd1a18a,.76);
- const arms=new THREE.Group();arms.name='First-person sleeve and hand rig';arms.position.set(0,.20,.13);arms.visible=false;camera.add(arms);window.__agroFirstPersonArms=arms;
+ const arms=new THREE.Group();arms.name='First-person sleeve and hand rig';arms.position.set(0,-.02,.13);arms.visible=false;camera.add(arms);window.__agroFirstPersonArms=arms;
  for(const side of [-1,1]){
-  const fore=[side*.62,-.73,-.85],wrist=[side*.40,-.48,-1.21],palm=[side*.355,-.435,-1.31];
+  const fore=[side*.58,-1.04,-.66],wrist=[side*.40,-.48,-1.21],palm=[side*.355,-.435,-1.31];
   rod(arms,fore,wrist,.135,sleeve,.083);
-  sphere(arms,sleeve,fore,[.14,.135,.14],18);
+  
   rod(arms,[side*.44,-.515,-1.15],wrist,.093,cuff,.086);
   const h=sphere(arms,skin,palm,[.09,.052,.115],22);h.rotation.z=side*.13;
   for(let i=0;i<4;i++){
@@ -542,27 +549,9 @@ function makeMetalWear(){
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);return t;
 }
 function makeBull(){
- if(lowPowerMode){
-  const copper=new THREE.MeshStandardMaterial({color:new THREE.Color(0xb27143).convertSRGBToLinear(),metalness:.66,roughness:.42});
-  const copperLight=new THREE.MeshStandardMaterial({color:new THREE.Color(0xc78d56).convertSRGBToLinear(),metalness:.62,roughness:.38});
-  const dark=mat(0x20252a,.5,.45),horn=mat(0xd6c5a0,.42,.08);
-  mesh(scene,new THREE.CylinderGeometry(2.35,2.45,.28,24),mat(0x24272a,.5,.55),[0,.12,-6.6]);
-  const root=new THREE.Group();root.visible=true;root.position.set(0,.18,-6.6);scene.add(root);const body=new THREE.Group();root.add(body);
-  sphere(body,copper,[0,1.42,0],[1.35,.68,.62],16);
-  sphere(body,copperLight,[1.06,1.5,0],[.58,.48,.48],14);
-  sphere(body,dark,[1.55,1.37,0],[.3,.25,.3],12);
-  for(const side of [-1,1]){curvedHorn(body,[[1.2,1.77,side*.36],[1.38,2.08,side*.48],[1.66,2.18,side*.52]],.12,horn,12);const x=side*.86;rod(body,[x,1.12,side*.39],[x,.23,side*.39],.14,copper,.1);rod(body,[side*.72,1.15,side*.36],[side*.78,.23,side*.36],.14,copperLight,.1);}
-  mesh(body,new THREE.BoxGeometry(.9,.16,.72),mat(0x34231d,.8),[-.05,2.03,0]);
-  // Distinct eye lights, vents and articulated hoof blocks remain readable on phones.
-  const glow=new THREE.MeshStandardMaterial({color:0xf6a85e,emissive:0xaf4517,emissiveIntensity:.55,roughness:.24});
-  for(const side of [-1,1]){sphere(body,dark,[1.32,1.65,side*.34],[.13,.10,.055],14);sphere(body,glow,[1.36,1.66,side*.39],[.058,.05,.023],12);
-   for(const x of [-.84,.84])mesh(body,new THREE.BoxGeometry(.31,.17,.29),dark,[x,.13,side*.39]);
-   tube(body,[[-.45,1.82,side*.57],[0,1.91,side*.59],[.45,1.82,side*.57]],.035,copperLight,12);}
-  window.AGRO_ASSETS?.batchGroup(body);bullRig={root,body,metal:copperLight};return;
- }
  const platformMat=mat(0x24272a,.38,.82),railMat=mat(0x6d777b,.3,.82);mesh(scene,new THREE.CylinderGeometry(2.45,2.58,.3,lowPowerMode?24:64),platformMat,[0,.1,-6.6]);const rim=mesh(scene,new THREE.TorusGeometry(2.42,.075,lowPowerMode?6:12,lowPowerMode?28:64),mat(0xb8733e,.24,.86),[0,.27,-6.6]);rim.rotation.x=Math.PI/2;for(let i=0;i<(lowPowerMode?8:12);i++){const a=i/(lowPowerMode?8:12)*Math.PI*2,x=Math.cos(a)*2.18,z=-6.6+Math.sin(a)*2.18;rod(scene,[x,.28,z],[x,1.15,z],.045,railMat,.045)}for(const y of [.55,1.03]){const rail=mesh(scene,new THREE.TorusGeometry(2.18,.045,8,64),railMat,[0,y,-6.6]);rail.rotation.x=Math.PI/2}
  const root=new THREE.Group();root.visible=true;root.position.set(0,.18,-6.6);scene.add(root);const body=new THREE.Group();root.add(body);
- const copper=new THREE.MeshStandardMaterial({color:new THREE.Color(0xb27143).convertSRGBToLinear(),metalness:.78,roughness:.36}),copperLight=new THREE.MeshStandardMaterial({color:new THREE.Color(0xc78d56).convertSRGBToLinear(),metalness:.76,roughness:.32}),darkMetal=mat(0x20252a,.32,.86),steel=mat(0x9ca0a2,.24,.88),horn=mat(0xd6c5a0,.34,.1),rubber=mat(0x171719,.9);
+ const copper=new THREE.MeshStandardMaterial({color:new THREE.Color(0x8a4d2c).convertSRGBToLinear(),metalness:.72,roughness:.52}),copperLight=new THREE.MeshStandardMaterial({color:new THREE.Color(0xb67c49).convertSRGBToLinear(),metalness:.7,roughness:.46}),darkMetal=mat(0x20252a,.32,.86),steel=mat(0x9ca0a2,.24,.88),horn=mat(0xd6c5a0,.34,.1),rubber=mat(0x171719,.9);
  sphere(body,copper,[0,1.48,0],[1.55,.78,.72],40);sphere(body,copperLight,[.95,1.7,0],[.67,.65,.62],32);sphere(body,copper,[-.96,1.52,0],[.66,.69,.64],32);
  sphere(body,copperLight,[1.5,1.52,0],[.48,.42,.43],32);sphere(body,copper,[1.91,1.36,0],[.5,.32,.38],32);sphere(body,mat(0x4a2920,.6,.6),[2.19,1.23,0],[.27,.22,.32],24);
  // Muzzle vents and nostrils.
@@ -573,21 +562,25 @@ function makeBull(){
  for(const x of [-.92,.93])for(const z of [-.45,.45]){const front=x>0;const hip=[x,1.15,z],knee=[x+(front?.08:-.05),.64,z],ankle=[x+(front?.13:-.08),.22,z];sphere(body,copperLight,hip,[.27,.31,.25],20);rod(body,hip,knee,.145,copper,.12);sphere(body,darkMetal,knee,[.17,.16,.16],16);rod(body,knee,ankle,.105,copperLight,.085);rod(body,[x-.08,.82,z+.13],[x-.12,.3,z+.13],.035,steel,.028);mesh(body,new THREE.BoxGeometry(.37,.18,.38),rubber,[ankle[0]+.05,.1,ankle[2]]);mesh(body,new THREE.BoxGeometry(.34,.035,.35),darkMetal,[ankle[0]+.05,.205,ankle[2]]);}
  // Tail, saddle, straps and exposed mechanical parts.
  tube(body,[[-1.45,1.8,0],[-1.75,1.55,0],[-1.8,1.12,.05],[-1.65,.95,.16]],.045,copperLight,24);sphere(body,darkMetal,[-1.65,.94,.16],[.1,.1,.1]);
- mesh(body,new THREE.BoxGeometry(1.05,.18,.95),mat(0x2c211a,.72),[-.05,2.22,0]);mesh(body,new THREE.BoxGeometry(.82,.08,.77),mat(0x6d3826,.48),[-.05,2.34,0]);
+ mesh(body,new THREE.BoxGeometry(1.05,.18,.75),mat(0x2c211a,.72),[-.05,2.22,0]);mesh(body,new THREE.BoxGeometry(.82,.08,.69),mat(0x6d3826,.48),[-.05,2.34,0]);
  for(const side of [-1,1]){rod(body,[-.5,1.45,side*.57],[-.5,2.13,side*.57],.08,darkMetal,.08);for(let x=-.65;x<1.1;x+=.42){mesh(body,new THREE.BoxGeometry(.19,.31,.045),copperLight,[x,1.47,side*.69]).rotation.z=.25;for(let y of [1.37,1.56])sphere(body,steel,[x-.055,y,side*.72],[.025,.025,.018],8)}}
  // Gear housings and circular gear silhouettes.
  for(const side of [-1,1]){const gear=mesh(body,new THREE.TorusGeometry(.32,.065,10,32),steel,[-.25,1.4,side*.7]);gear.rotation.y=Math.PI/2;const hub=mesh(body,new THREE.CylinderGeometry(.16,.16,.18,24),darkMetal,[-.25,1.4,side*.68]);hub.rotation.z=Math.PI/2;for(let i=0;i<10;i++){const a=i/10*Math.PI*2;sphere(body,copperLight,[-.25+Math.cos(a)*.31,1.4+Math.sin(a)*.31,side*.77],[.055,.055,.035],10)}rod(body,[-.65,1.05,side*.53],[-.18,1.05,side*.53],.06,steel,.05)}
- const wear=makeMetalWear();for(const m of [copper,copperLight]){m.roughnessMap=wear;m.bumpMap=wear;m.bumpScale=.008;m.roughness=.48;}
+ if(!lowPowerMode){const wear=makeMetalWear();for(const m of [copper,copperLight]){m.roughnessMap=wear;m.bumpMap=wear;m.bumpScale=.008;m.roughness=.58;}}
  // Sculpted shoulders, expressive mechanical face, colored armor and a detailed saddle.
   sphere(body,copper,[-.72,1.42,0],[.7,.72,.78],36);sphere(body,copperLight,[.28,1.22,0],[.9,.48,.62],36);sphere(body,copper,[-1.25,1.38,0],[.48,.58,.58],32);
   for(const side of [-1,1]){sphere(body,copperLight,[1.72,1.52,side*.31],[.3,.26,.18],24);sphere(body,darkMetal,[1.78,1.72,side*.31],[.14,.115,.085],18);sphere(body,mat(0xf0c36f,.22,.18),[1.82,1.73,side*.375],[.064,.064,.027],16);sphere(body,mat(0x171316,.18),[1.84,1.73,side*.397],[.027,.04,.015],12);tube(body,[[1.62,1.88,side*.28],[1.82,1.91,side*.34],[2.02,1.82,side*.3]],.055,darkMetal,14);const ear=sphere(body,copper,[1.18,1.83,side*.58],[.3,.12,.22],20);ear.rotation.y=side*.25;sphere(body,mat(0x54251e,.72),[1.2,1.84,side*.63],[.19,.045,.12],16);sphere(body,darkMetal,[2.12,1.22,side*.2],[.1,.065,.07],14);sphere(body,mat(0x090b0e,.4),[2.15,1.22,side*.24],[.045,.032,.025],12);const plate=mesh(body,new THREE.SphereGeometry(1,24,16),mat(side>0?0x147e89:0x9b3452,.38,.55),[-.82,1.65,side*.62],[.48,.38,.12]);plate.rotation.z=-.2;for(let j=0;j<4;j++)sphere(body,steel,[-1.12+j*.19,1.58,side*.735],[.025,.025,.018],8)}
-  mesh(body,new THREE.BoxGeometry(1.12,.12,1.02),mat(0x087d83,.48,.12),[-.08,2.38,0]);for(const side of [-1,1]){tube(body,[[-.62,2.4,side*.48],[-.08,2.43,side*.53],[.48,2.4,side*.48]],.035,mat(0xe0a54e,.32,.55),18);for(let x of [-.45,.35])sphere(body,mat(0xe4bd6d,.25,.8),[x,2.43,side*.54],[.055,.035,.025],10)}
+  mesh(body,new THREE.BoxGeometry(1.12,.12,.74),mat(0x087d83,.48,.12),[-.08,2.38,0]);for(const side of [-1,1]){tube(body,[[-.62,2.4,side*.34],[-.08,2.43,side*.38],[.48,2.4,side*.34]],.035,mat(0xe0a54e,.32,.55),18);for(let x of [-.45,.35])sphere(body,mat(0xe4bd6d,.25,.8),[x,2.43,side*.385],[.055,.035,.025],10)}
   for(const x of [-.92,.93])for(const z of [-.45,.45]){sphere(body,mat(0x26333a,.32,.72),[x+(x>0?.08:-.05),.64,z],[.19,.13,.18],16);mesh(body,new THREE.BoxGeometry(.34,.045,.35),mat(0x18a3a1,.28,.62),[x+(x>0?.13:-.08)+.05,.22,z])}tube(body,[[-1.48,1.78,0],[-1.82,1.62,.02],[-2.02,1.25,.1],[-1.9,.98,.18]],.065,darkMetal,24);sphere(body,mat(0x222025,.9),[-1.9,.9,.18],[.12,.2,.12],16);
+  // A compact grip above the saddle gives the rider's pose a physical anchor.
+  tube(body,[[.46,2.38,-.30],[.54,2.70,-.22],[.58,2.86,-.16],[.58,2.86,.16],[.54,2.70,.22],[.46,2.38,.30]],.045,darkMetal,18);
+  rod(body,[.58,2.86,-.15],[.58,2.86,.15],.066,rubber);
   window.AGRO_ASSETS?.batchGroup(body);root.visible=true;bullRig={root,body,metal:copperLight};
 }
 function headTexture(character){const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#e7c09d');g.addColorStop(.55,'#d3a07d');g.addColorStop(1,'#9c694f');x.fillStyle=g;x.fillRect(0,0,256,256);for(let i=0;i<(lowPowerMode?240:850);i++){x.fillStyle=`rgba(75,38,27,${Math.random()*.045})`;x.fillRect(Math.random()*256,Math.random()*256,1,1)}x.fillStyle='rgba(110,55,43,.12)';x.beginPath();x.ellipse(128,174,37,8,0,0,Math.PI*2);x.fill();return new THREE.CanvasTexture(c)}
 function createCharacter(player,index){
  const char=player.character||'walter',skinId=player.skin||'classic';
+ const human=window.AGRO_HUMAN_MODELS?.[char]?.create(skinId);if(human)return human;
  if((char==='walter'||char==='jesse')&&window.AGRO_CUSTOM_CHARACTERS){const custom=window.AGRO_CUSTOM_CHARACTERS.create(char,skinId);if(custom)return custom;}if(char==='gus'&&window.AGRO_GUS_CHARACTER&&window.AGRO_GUS_CHARACTER.ready){const custom=window.AGRO_GUS_CHARACTER.create(skinId);if(custom)return custom;}if(char==='saul'&&window.AGRO_SAUL_CHARACTER&&window.AGRO_SAUL_CHARACTER.ready){const custom=window.AGRO_SAUL_CHARACTER.create(skinId);if(custom)return custom;}
  const root=new THREE.Group();
  const palettes=Object.fromEntries(AgroCatalog.items.map(s=>[s.id,s.tint]));const gusClassic=char==='gus'&&skinId==='classic';const jacket=mat(gusClassic?0x202a36:(palettes[skinId]||0x5b4636),.56,.12),shirt=mat(char==='saul'?0xf3e3c1:char==='walter'?0xd0d2c6:char==='gus'?0xe8e9e7:0x363944,.78),pants=mat(char==='gus'?0x20232a:0x282522,.83),skin=mat(char==='gus'?0xa97860:0xc58e6b,.76),hair=mat(char==='saul'?0x493124:char==='gus'?0x171719:0x35271f,.82),dark=mat(0x171514,.42),white=mat(0xf0e8db,.38),eye=mat(0x33241d,.35),tie=mat(char==='saul'?0xd6a12f:char==='gus'?0x54262b:0x252e31,.46);
@@ -640,15 +633,18 @@ function createCharacter(player,index){
  sphere(root,mat(0xd1a15c,.25,.82),[-.29,1.55,.41],[.035,.035,.02],12);
  root.userData.head=head;root.userData.headHome=head.position.clone();return root;
 }
-function seatPositionsFor(count){if(count===2)return [[0,0,3.35],[0,0,-3.35]];if(count===3)return [[0,0,3.35],[-3.35,0,0],[3.35,0,0]];return [[0,0,3.35],[-3.35,0,0],[0,0,-3.35],[3.35,0,0]]}
+function characterModelReady(char){return !!(char==='gus'?window.AGRO_GUS_CHARACTER?.ready:char==='saul'?window.AGRO_SAUL_CHARACTER?.ready:window.AGRO_HUMAN_MODELS?.[char]?.ready)}
+$('#cameraReset').onclick=()=>{targetOrbitYaw=0;targetOrbitPitch=-.065};
+function focusSeat(id){const p=gameState?.players||[],i=p.findIndex(x=>x.id===selfId),j=p.findIndex(x=>x.id===id),pos=seatPositionsFor(p.length);if(i<0||j<0)return;if(i===j){targetOrbitYaw=0;targetOrbitPitch=-.065;return;}const a=pos[i],b=pos[j],base=Math.atan2(-a[0],-a[2]),angle=Math.atan2(b[0]-a[0],b[2]-a[2])-base;targetOrbitYaw=Math.max(-1.25,Math.min(1.25,Math.atan2(Math.sin(angle),Math.cos(angle))));targetOrbitPitch=-.045;}
+function seatPositionsFor(count){if(count===2)return [[0,0,3.35],[0,0,-3.35]];if(count===3)return [[0,0,3.35],[-2.90,0,-1.675],[2.90,0,-1.675]];return [[0,0,3.35],[-3.35,0,0],[0,0,-3.35],[3.35,0,0]]}
 function setSeatedAppearance(group,seated){if(group.userData.staticLegs)group.userData.staticLegs.visible=!seated;if(group.userData.sittingLegs)group.userData.sittingLegs.visible=seated}
 function syncCharacters(players){
  if(!worldReady)return;const keep=new Set();const positions=seatPositionsFor(players.length);
  chairs.forEach((chair,i)=>{const seat=positions[i];chair.visible=!!seat;if(seat){chair.position.set(seat[0],0,seat[2]-.4);chair.rotation.y=Math.atan2(-seat[0],-seat[2]);}});
- players.forEach((p,i)=>{keep.add(p.id);let record=actorModels.get(p.id);const ready=p.character==='gus'?window.AGRO_GUS_CHARACTER?.ready:p.character==='saul'?window.AGRO_SAUL_CHARACTER?.ready:true;const sig=`${p.character}|${p.skin}|${!!ready}`;if(!record||(record.sig!==sig&&rodeomotion?.playerId!==p.id)){if(record){scene.remove(record.group);window.AGRO_ASSETS?.disposeActor(record.group)}const group=createCharacter(p,i);setSeatedAppearance(group,true);record={group,sig,base:positions[i]||positions[0],player:p};actorModels.set(p.id,record);scene.add(group)}record.player=p;record.base=positions[i]||positions[0];if(!rodeomotion||rodeomotion.playerId!==p.id){const isGus=p.character==='gus'&&record.group.userData.glb;record.group.position.set(record.base[0],0,record.base[2]-.4);record.group.rotation.y=Math.atan2(-record.base[0],-record.base[2])+(isGus?Math.PI:0);record.group.rotation.x=isGus?-.015:0;}record.group.visible=p.alive!==false&&p.id!==selfId;if(window.AGRO_CHARACTER_ANIM)window.AGRO_CHARACTER_ANIM.attach(record);});
+ players.forEach((p,i)=>{keep.add(p.id);let record=actorModels.get(p.id);const ready=characterModelReady(p.character);const sig=`${p.character}|${p.skin}|${!!ready}`;if(!record||(record.sig!==sig&&rodeomotion?.playerId!==p.id)){if(record){scene.remove(record.group);window.AGRO_ASSETS?.disposeActor(record.group)}const group=createCharacter(p,i);setSeatedAppearance(group,true);record={group,sig,base:positions[i]||positions[0],player:p};actorModels.set(p.id,record);scene.add(group)}record.player=p;record.base=positions[i]||positions[0];if(!rodeomotion||rodeomotion.playerId!==p.id){const isGus=p.character==='gus'&&record.group.userData.glb;record.group.position.set(record.base[0],0,record.base[2]-.4);record.group.rotation.y=Math.atan2(-record.base[0],-record.base[2])+(isGus?Math.PI:0);record.group.rotation.x=isGus?-.015:0;}record.group.visible=rodeomotion?.playerId===p.id||(p.alive!==false&&p.id!==selfId);if(window.AGRO_CHARACTER_ANIM)window.AGRO_CHARACTER_ANIM.attach(record);});
  for(const [pid,record] of actorModels){if(!keep.has(pid)){scene.remove(record.group);window.AGRO_ASSETS?.disposeActor(record.group);actorModels.delete(pid)}}
 }
-window.__agroRefreshActors=()=>{if(!Array.isArray(gameState?.players))return;for(const p of gameState.players){if((p.character==='gus'||p.character==='saul')&&rodeomotion?.playerId!==p.id){const record=actorModels.get(p.id);if(record)record.sig='__refresh_custom_model__';}}syncCharacters(gameState.players)};
+window.__agroRefreshActors=()=>{if(Array.isArray(gameState?.players))syncCharacters(gameState.players)};
 let activeState=null;
 function addRiderLegs(record){
  const root=record.group;if(root.userData.agroRiderLegs)return;
@@ -670,13 +666,13 @@ function setRiderTransform(record){
  const g=record.group;
  if(!record.preRide)record.preRide={position:g.position.clone(),rotation:g.rotation.clone(),scale:g.scale.clone()};
  const bounds=new THREE.Box3().setFromObject(g),size=bounds.getSize(new THREE.Vector3()),h=Number.isFinite(size.y)&&size.y>.1?size.y:2.7;
- g.scale.setScalar(Math.min(.68,1.52/h));
- if(g.userData.nativePose)g.userData.nativePose.seated=false;if(g.userData.staticLegs)g.userData.staticLegs.visible=false;if(g.userData.sittingLegs)g.userData.sittingLegs.visible=false;
- g.position.set(0,1.88,-6.36);g.rotation.set(-.16,Math.PI/2,.015);
- if(!g.userData.nativePose)addRiderLegs(record);g.visible=record.player?.id!==selfId;
+ g.scale.setScalar(Math.min(.78,1.78/h));
+ if(g.userData.nativePose){g.userData.nativePose.seated=false;g.userData.nativePose.riding=true;}if(g.userData.staticLegs)g.userData.staticLegs.visible=false;if(g.userData.sittingLegs)g.userData.sittingLegs.visible=false;
+ g.position.set(0,2.12,-6.36);g.rotation.set(-.16,Math.PI/2+(record.player.character==='gus'?Math.PI:0),.015);
+ if(!g.userData.nativePose)addRiderLegs(record);g.visible=true;
 }
 function restoreRider(record){
- if(!record)return;removeRiderLegs(record);setSeatedAppearance(record.group,true);if(record.group.userData.nativePose)record.group.userData.nativePose.seated=true;
+ if(!record)return;removeRiderLegs(record);setSeatedAppearance(record.group,true);if(record.group.userData.nativePose){record.group.userData.nativePose.seated=true;record.group.userData.nativePose.riding=false;}record.group.visible=record.player?.alive!==false&&record.player?.id!==selfId;
  if(record.preRide){record.group.position.copy(record.preRide.position);record.group.rotation.copy(record.preRide.rotation);record.group.scale.copy(record.preRide.scale);record.preRide=null;}
 }
 function startRodeoVisual(rodeo){
@@ -685,10 +681,10 @@ function startRodeoVisual(rodeo){
  rodeomotion={playerId:rodeo.playerId,start:performance.now(),out:rodeo.out,landed:false};bullRig.root.visible=true;
  const record=actorModels.get(rodeo.playerId);if(record)setRiderTransform(record);
 }
-function animate3d(){requestAnimationFrame(animate3d);if(!worldReady||document.hidden)return;const now=performance.now();if(!frameGate(now,window.AgroSettings?.getPolicy().fps??(lowPowerMode?30:0)))return;lastAnimationFrameAt=now;try{const dt=Math.min(.08,clock.getDelta()),elapsed=now/1000;const orbitBlend=1-Math.exp(-dt*24);orbitYaw+=(targetOrbitYaw-orbitYaw)*orbitBlend;orbitPitch+=(targetOrbitPitch-orbitPitch)*orbitBlend;if(window.__agroFirstPersonArms){const arms=window.__agroFirstPersonArms;arms.visible=gameState?.phase==='playing'&&gameState.players.some(p=>p.id===selfId&&p.alive!==false);arms.position.y=.20+Math.max(0,-orbitPitch)*.65;}
+function animate3d(){requestAnimationFrame(animate3d);if(!worldReady||document.hidden)return;const now=performance.now();if(!gameState&&now-lastAnimationFrameAt<250)return;if(!frameGate(now,window.AgroSettings?.getPolicy().fps??(lowPowerMode?30:0)))return;lastAnimationFrameAt=now;try{const dt=Math.min(.08,clock.getDelta()),elapsed=now/1000;const orbitBlend=1-Math.exp(-dt*24);orbitYaw+=(targetOrbitYaw-orbitYaw)*orbitBlend;orbitPitch+=(targetOrbitPitch-orbitPitch)*orbitBlend;if(window.__agroFirstPersonArms){const arms=window.__agroFirstPersonArms;arms.visible=!rodeomotion&&gameState?.phase==='playing'&&gameState.players.some(p=>p.id===selfId&&p.alive!==false);arms.position.y=-.02+Math.max(0,-orbitPitch)*.22;}
  for(let i=0;i<atmosphereLights.length;i++){const light=atmosphereLights[i];light.intensity=light.userData.baseIntensity*(.975+.025*Math.sin(elapsed*2.1+light.userData.flickerSeed*1.37));}
  if(dust){dust.rotation.y+=dt*.012;}
- if(rodeomotion&&bullRig){const t=(performance.now()-rodeomotion.start)/1000,w=t*7.5;bullRig.root.visible=true;bullRig.body.rotation.z=Math.sin(w)*.12;bullRig.body.rotation.x=Math.sin(w*.73)*.07;bullRig.root.position.y=.18+Math.abs(Math.sin(w*.7))*.12;const rec=actorModels.get(rodeomotion.playerId);if(rec){const g=rec.group;if(rodeomotion.out&&t>1.65){const flight=Math.min(t-1.65,(4.2+Math.sqrt(4.2*4.2+4*4.9*(2.3-.12)))/(2*4.9));const y=2.3+4.2*flight-4.9*flight*flight;g.position.set(-.4-2.1*flight,Math.max(.12,y),-6.36+.25*flight);g.rotation.set(flight*3.8,Math.PI/2,flight*2.5);if(y<=.12||rodeomotion.landed){rodeomotion.landed=true;g.position.y=.12;g.rotation.set(1.4,1.1,1.2)}}else{g.position.set(Math.sin(w*.5)*.10,1.88+bullRig.root.position.y+Math.abs(Math.sin(w))*.10,-6.36+Math.cos(w)*.07);g.rotation.set(-.16+Math.sin(w)*.11,Math.PI/2+Math.sin(w*.6)*.08,-Math.sin(w*.9)*.12)}}if(t>5.35){bullRig.root.visible=true;bullRig.root.position.set(0,.18,-6.6);bullRig.body.rotation.set(0,0,0);if(rec&&rec.player.alive!==false){restoreRider(rec);rec.group.position.set(rec.base[0],0,rec.base[2]-.4);rec.group.rotation.set(0,Math.atan2(-rec.base[0],-rec.base[2])+(rec.player?.character==='gus'&&rec.group.userData.glb?Math.PI:0),0)}else if(rec)restoreRider(rec);rodeomotion=null}}
+ if(rodeomotion&&bullRig){const t=(performance.now()-rodeomotion.start)/1000,w=t*7.5;bullRig.root.visible=true;bullRig.body.rotation.z=Math.sin(w)*.12;bullRig.body.rotation.x=Math.sin(w*.73)*.07;bullRig.root.position.y=.18+Math.abs(Math.sin(w*.7))*.12;const rec=actorModels.get(rodeomotion.playerId);if(rec){const g=rec.group;if(rodeomotion.out&&t>1.65){const flight=Math.min(t-1.65,(4.2+Math.sqrt(4.2*4.2+4*4.9*(2.3-.12)))/(2*4.9));const y=2.3+4.2*flight-4.9*flight*flight;g.position.set(-.4-2.1*flight,Math.max(.12,y),-6.36+.25*flight);g.rotation.set(flight*3.8,Math.PI/2,flight*2.5);if(y<=.12||rodeomotion.landed){rodeomotion.landed=true;g.position.y=.12;g.rotation.set(1.4,1.1,1.2)}}else{g.position.set(Math.sin(w*.5)*.10,1.94+bullRig.root.position.y+Math.abs(Math.sin(w))*.10,-6.36+Math.cos(w)*.07);g.rotation.set(-.16+Math.sin(w)*.11,Math.PI/2+(rec.player.character==='gus'?Math.PI:0)+Math.sin(w*.6)*.08,-Math.sin(w*.9)*.12)}}if(t>5.35){bullRig.root.visible=true;bullRig.root.position.set(0,.18,-6.6);bullRig.body.rotation.set(0,0,0);if(rec&&rec.player.alive!==false){restoreRider(rec);rec.group.position.set(rec.base[0],0,rec.base[2]-.4);rec.group.rotation.set(0,Math.atan2(-rec.base[0],-rec.base[2])+(rec.player?.character==='gus'&&rec.group.userData.glb?Math.PI:0),0)}else if(rec)restoreRider(rec);rodeomotion=null}}
  if(!rodeomotion&&bullRig){bullRig.body.rotation.x=Math.sin(elapsed*.85)*.014;bullRig.root.position.y=.18+.015*Math.sin(elapsed*1.1);}
  // Slow breathing and subtle idle shifts keep the saloon from feeling static.
  for(const [pid,r] of actorModels){if(rodeomotion?.playerId===pid)continue;if(r.group.visible){r.group.position.y=(0)+Math.sin(elapsed*1.7+pid.length)*.008;if(typeof r.group.userData.agroGusUpdate==='function')r.group.userData.agroGusUpdate(elapsed);if(typeof r.group.userData.agroSaulUpdate==='function')r.group.userData.agroSaulUpdate(elapsed)}}
@@ -696,7 +692,7 @@ function animate3d(){requestAnimationFrame(animate3d);if(!worldReady||document.h
  if(revivePulse){const rec=actorModels.get(revivePulse.playerId),t=(performance.now()-revivePulse.startedAt)/1000;if(rec&&t<1.55){const k=Math.sin(Math.PI*t/1.55);if(!revivePulse.originalScale)revivePulse.originalScale=rec.group.scale.clone();rec.group.scale.copy(revivePulse.originalScale).multiplyScalar(1+.14*k);if(bullRig)bullRig.root.position.y=.18+.22*k}else{if(rec&&revivePulse.originalScale)rec.group.scale.copy(revivePulse.originalScale);revivePulse=null}}
  if(peekMotion){const rec=actorModels.get(peekMotion.viewerId),t=(performance.now()-peekMotion.startedAt)/1000;const lean=t<4.1?Math.min(1,t/.42):Math.max(0,1-(t-4.1)/.55);if(rec?.group.userData.head){const head=rec.group.userData.head,home=rec.group.userData.headHome;head.position.z=home.z+.42*lean;head.rotation.x=.24*lean}if(t>4.7){if(rec?.group.userData.head){rec.group.userData.head.position.copy(rec.group.userData.headHome);rec.group.userData.head.rotation.x=0}peekMotion=null}}
  if(peekCardRig){const t=(performance.now()-peekCardRig.userData.startedAt)/1000;const k=Math.min(1,t/.24);const retreat=t>4.55?Math.max(0,1-(t-4.55)/.3):1;peekCardRig.scale.setScalar(k*retreat);peekCardRig.position.y=peekCardRig.userData.baseY+.008+Math.sin(t*2.2)*.006;if(t>4.9){scene.remove(peekCardRig);peekCardRig.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){o.material.map?.dispose();o.material.dispose()}});peekCardRig=null}}
- const players=gameState?.players||[],selfIndex=players.findIndex(p=>p.id===selfId),seat=seatPositionsFor(players.length)[selfIndex>=0?selfIndex:0]||[0,0,3.35];const seatYaw=Math.atan2(-seat[0],-seat[2]),yaw=seatYaw+orbitYaw;const forward=v3(Math.sin(yaw),orbitPitch,Math.cos(yaw)).normalize();if(rodeomotion&&rodeomotion.playerId===selfId){camera.position.set(0,2.85,-4.82);camera.lookAt(1.15,1.85,-6.7)}else{camera.position.set(seat[0]+Math.sin(seatYaw)*.38,1.92,seat[2]-.4+Math.cos(seatYaw)*.38);if(window.AGRO_CHARACTER_ANIM)window.AGRO_CHARACTER_ANIM.update(now,dt,gameState);
+ const players=gameState?.players||[],selfIndex=players.findIndex(p=>p.id===selfId),seat=seatPositionsFor(players.length)[selfIndex>=0?selfIndex:0]||[0,0,3.35];const seatYaw=Math.atan2(-seat[0],-seat[2]),yaw=seatYaw+orbitYaw;const forward=v3(Math.sin(yaw),orbitPitch,Math.cos(yaw)).normalize();if(window.AGRO_CHARACTER_ANIM)window.AGRO_CHARACTER_ANIM.update(now,dt,gameState);if(rodeomotion){const t=(now-rodeomotion.start)/1000,portrait=innerHeight>innerWidth;camera.position.set((portrait?3.2:4.35)+Math.sin(t*.45)*.28,portrait?3.85:3.38,portrait?-.35:-2.55);const rider=actorModels.get(rodeomotion.playerId)?.group;camera.lookAt(rider&&rodeomotion.out&&t>1.65?Math.max(-2.4,rider.position.x)*.5:0,2.10,-6.6)}else{const inset=innerHeight>innerWidth?-.30:.38;camera.position.set(seat[0]+Math.sin(seatYaw)*inset,1.92,seat[2]-.4+Math.cos(seatYaw)*inset);
  if(peekMotion){const t=(performance.now()-peekMotion.startedAt)/1000;const lean=t<4.1?Math.min(1,t/.42):Math.max(0,1-(t-4.1)/.55);camera.position.add(forward.clone().multiplyScalar(.42*lean));camera.position.y-=.16*lean;camera.lookAt(peekMotion.focus)}else camera.lookAt(camera.position.clone().add(forward.multiplyScalar(9)))}}catch(frameError){window.__agroLastFrameError=frameError;console.error('AGROBULL animation update failed; rendering scene anyway:',frameError)}
  try{
   const mainOverlay=$('#mainOverlay');
@@ -759,6 +755,7 @@ if(socket){
 <script src="/agro-poker.js" defer></script>
 <script src="/agro-gus.js" defer></script>
 <script src="/agro-saul.js" defer></script>
+<script src="/agro-human-models.js" defer></script>
 <script src="/agro-native-rig.js" defer></script>
 <script src="/agro-character-anim.js" defer></script>
 <script src="/agro-preview.js" defer></script>

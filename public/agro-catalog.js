@@ -10,6 +10,9 @@
     {id:'midnight',name:'Ночной босс',price:420,currency:'coins',desc:'Графит и серебро',color:'linear-gradient(120deg,#171b25,#69727e)',tint:0x222b39},
     {id:'ivory',name:'Северная звезда',price:35,currency:'crystals',desc:'Слоновая кость и холодный металл',color:'linear-gradient(120deg,#e9dfc7,#77899b)',tint:0xbfc0ae},
     {id:'emerald',name:'Изумрудный ранг',price:55,currency:'crystals',desc:'Изумруд и латунь',color:'linear-gradient(120deg,#17694f,#d2ad62)',tint:0x297356},
+    {id:'storm',name:'Стальная гроза',price:290,currency:'coins',desc:'Холодный стальной синий',color:'#52748b',tint:0x52748b},
+    {id:'ember',name:'Красный ковбой',price:390,currency:'coins',desc:'Тёмно-красная ткань',color:'#8b3033',tint:0x8b3033},
+    {id:'obsidian',name:'Чёрный янтарь',price:70,currency:'crystals',desc:'Мягкий уголь и янтарное освещение',color:'#39322c',tint:0x39322c},
     {id:'royal',name:'Король родео',price:90,currency:'crystals',desc:'Фиолетовый бархат и медь',color:'linear-gradient(120deg,#6b4198,#d3a35d)',tint:0x6b4198}
   ].map(Object.freeze);
   const byId=Object.freeze(Object.fromEntries(items.map(x=>[x.id,x])));

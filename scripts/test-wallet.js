@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const C=require('../public/agro-catalog');
-assert.equal(C.items.length,9);
+assert.equal(C.items.length,12);assert(C.get('storm')&&C.get('ember')&&C.get('obsidian'));
 assert.equal(C.get('constructor'),null);
 assert.equal(C.get('__proto__'),null);
 assert.equal(C.equipped('royal',['classic']),'classic');
