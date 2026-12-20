@@ -5,7 +5,20 @@
 (()=>{
  'use strict';
  const T=window.THREE;
- if(!T||!window.__agroRenderer||typeof createCharacter!=='function')return;
+ if(!T||!window.__agroRenderer||typeof createCharacter!=='function'){
+  const update=()=>{
+   for(const id of ['heroPreview','garagePreview']){
+    const slot=document.getElementById(id);if(!slot)continue;
+    const character=id==='garagePreview'?(garageCharacter||profile.character):profile.character;
+    const skin=id==='garagePreview'?(garageCandidate||walletView().skin):walletView().skin;
+    slot.dataset.previewStatus='unavailable';
+    slot.dataset.previewCharacter=character;
+    slot.dataset.fallbackLabel=(characters.find(c=>c.id===character)?.name||character)+' · '+(AgroCatalog.get(skin)?.name||skin)+' · базовый портрет';
+   }
+  };
+  window.AGRO_PREVIEW={refresh:update,rotate(){},isActive:()=>false};
+  update();const o=new MutationObserver(update);for(const id of ['charGrid','skinGrid','homeView','garageView']){const el=document.getElementById(id);if(el)o.observe(el,{childList:true,attributes:true,attributeFilter:['style']});}return;
+ }
  const weak=!!window.__agroLowPowerDevice;
  const CACHE_LIMIT=weak?4:8, TAU=Math.PI*2, STEP=.52, ASPECT=384/450;
  const cache=new Map(), stage=new T.Scene(), pivot=new T.Group();
@@ -19,6 +32,7 @@
  const edge=new T.DirectionalLight(0x83c8dc,.85);edge.position.set(-3,2,-3);stage.add(edge);
  let renderer=null, surface=null, current=null, activeSlot=null, lastKey='';
  let frameTimer=null, releaseTimer=null, lastDraw=-Infinity, failed=false, lost=false;
+ let failedSlot=null;
  let angle=.12, desired=.12, pointer=null, pixelWidth=0,pixelHeight=0;
  const stats={renders:0,created:0,hits:0,evictions:0,contexts:0,contextFailures:0};
  const slots=['heroPreview','garagePreview'].map(id=>document.getElementById(id)).filter(Boolean);
@@ -66,17 +80,20 @@
  function showStatus(s,message){
   const cap=document.getElementById(s.slot.id+'Name');
   if(cap)cap.textContent=nameFor(s)+(message?' · '+message:'');
-  s.slot.dataset.previewStatus=message?'unavailable':'ready';
+  s.slot.dataset.previewStatus=message?'unavailable':'ready';s.slot.dataset.previewCharacter=s.character;s.slot.dataset.fallbackLabel=nameFor(s)+' · базовый портрет';
  }
  function createRenderer(s){
   if(renderer)return true;
-  if(failed)return false;
+  if(failed&&failedSlot===s.slot)return false;
+  failed=false;
   try{
    surface=document.createElement('canvas');
    surface.className='agro-preview-surface';
    surface.setAttribute('aria-hidden','true');
+   // The small, mostly static canvas must keep its last completed frame through scroll/compositing.
+   // No readback and no retained buffer on the main game renderer.
    renderer=new T.WebGLRenderer({canvas:surface,alpha:true,antialias:!weak,
-    powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:false});
+    powerPreference:'high-performance',stencil:false,preserveDrawingBuffer:true});
    renderer.setPixelRatio(1);
    renderer.setClearColor(0x000000,0);
    renderer.toneMapping=T.ACESFilmicToneMapping;
@@ -95,7 +112,7 @@
    });
    stats.contexts++;return true;
   }catch(error){
-   failed=true;stats.contextFailures++;
+   failed=true;failedSlot=s.slot;stats.contextFailures++;
    renderer?.dispose();renderer=null;surface?.remove();surface=null;
    console.warn('AGROBULL fitting-room WebGL unavailable:',error.message);
    showStatus(s,'3D недоступно');return false;
@@ -110,7 +127,7 @@
   cache.clear();
   const old=renderer;
   const node=surface;
-  renderer=null;surface=null;lost=false;failed=false;
+  renderer=null;surface=null;lost=false;failed=false;failedSlot=null;
   // Dispose the preview context only, never the renderer used by the game.
   if(old){old.dispose();old.forceContextLoss?.();}
   node?.remove();
@@ -138,7 +155,7 @@
   try{
    const actorKey=s.character+'|'+s.skin+'|'+Number(s.ready),switched=activeSlot!==s.slot;
    if(switched){
-    pointer=null;activeSlot=s.slot;s.slot.replaceChildren(surface);
+    pointer=null;activeSlot=s.slot;s.slot.replaceChildren(surface);showStatus(s,'Загрузка 3D');
    }
    if(!current||current.key!==actorKey){
     const entry=getActor(s);

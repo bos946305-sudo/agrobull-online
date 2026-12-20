@@ -34,7 +34,7 @@
   let preferences = window.AgroSettings?.getPreferences() || {
     quality: Object.hasOwn(PIXEL_CAP,saved.q)?saved.q:(weakDevice?'medium':'high'),
     battery:!!saved.battery,
-    fps:[0,30,60].includes(Number(saved.fps))?Number(saved.fps):(weakDevice?30:60)
+    fps:[0,30,60].includes(Number(saved.fps))?Number(saved.fps):60
   };
   let scale = weakDevice ? 0.98 : 1;
   let tier = 0;
@@ -242,6 +242,12 @@
     applyTier(true);
   }
 
+  function recoverContext(){
+    scale=Math.max(G.scaleFloor(weakDevice),Math.min(scale,.70));
+    samples=0;lastFrameAt=0;frameAverage=targetFrameMs();lastQualityChange=performance.now();
+    applyPixelRatio(true);applyTier(true);
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       lastFrameAt = 0;
@@ -259,6 +265,7 @@
     resize:()=>applyPixelRatio(),
     setQuality,
     resetAdaptiveQuality,
+    recoverContext,
     getStats: () => ({
       quality: preferences.quality,
       battery: preferences.battery,

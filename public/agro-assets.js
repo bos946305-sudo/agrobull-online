@@ -56,6 +56,9 @@
     const v={texture,refs:1,cache,skin};cache.set(skin,v);references.set(texture,v);
     return texture;
   }
+  // Material finish variants cost no additional draw calls or textures.
+  // Apply only to explicitly separated clothing, never a shared face atlas.
+  const finishes=Object.freeze({hazmat:[.68,.06],lawyer:[.48,.09],neon:[.4,.12],copper:[.73,.05],midnight:[.61,.04],ivory:[.57,.04],emerald:[.56,.06],storm:[.42,.14],ember:[.8,.02],obsidian:[.69,.05],royal:[.89,.02]});
   function applySuit(root,character,skin){
     if(skin==='classic'||!window.AgroCatalog.get(skin))return;
     const materials=new Map();
@@ -63,7 +66,9 @@
       if(!o.isMesh||!o.material||Array.isArray(o.material))return;
       const old=o.material;
       if(/^AgroCloth/.test(old.name)){
-        if(!materials.has(old)){const next=old.clone();next.color.setHex(window.AgroCatalog.get(skin).tint).convertSRGBToLinear();if(/trim/i.test(old.name))next.color.multiplyScalar(.66);materials.set(old,next);}
+        if(!materials.has(old)){const next=old.clone();next.color.setHex(window.AgroCatalog.get(skin).tint).convertSRGBToLinear();if(/trim/i.test(old.name))next.color.multiplyScalar(.66);
+          const finish=finishes[skin];if(finish&&next.isMeshStandardMaterial){next.roughness=finish[0];next.metalness=finish[1];}
+          materials.set(old,next);}
         o.material=materials.get(old);return;
       }
       if(character==='walter'||character==='jesse')return; // only named clothing is recolored; head, hair and skin stay untouched

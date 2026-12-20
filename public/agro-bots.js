@@ -179,8 +179,9 @@
   let turnDeadline = 0;
   let turnPlayerId = '';
   let clockInterval = null;
+  let clockPhase = '';
   function updateTurnClock() {
-    if (!turnDeadline) return;
+    if (!turnDeadline || clockPhase==='rodeo') return;
     const seconds = Math.max(0, Math.ceil((turnDeadline - Date.now()) / 1000));
     turnClock.textContent = (turnPlayerId === selfId ? 'ТВОЙ ХОД · ' : 'ХОД СОПЕРНИКА · ') + seconds + 'с';
     turnClock.classList.toggle('urgent', seconds <= 5);
@@ -190,6 +191,7 @@
     if (!data || !Number.isFinite(Number(data.deadline))) return;
     turnPlayerId = data.id || '';
     turnDeadline = Number(data.deadline);
+    if(clockPhase==='rodeo')return;
     turnClock.style.display = 'block';
     updateTurnClock();
     if (!clockInterval) clockInterval = setInterval(updateTurnClock, 250);
@@ -210,7 +212,13 @@
   socket.on('gameState', state => {
     const active = !!(state && (state.phase === 'playing' || state.phase === 'rodeo'));
     quickDock.style.display = active ? 'flex' : 'none';
-    turnClock.style.display = active && turnDeadline ? 'block' : 'none';
+    clockPhase=state?.phase||'';
+    if(clockPhase==='rodeo'){
+      turnDeadline=0;turnClock.textContent='РОДЕО';turnClock.classList.remove('urgent');turnClock.style.display='block';
+    }else{
+      turnClock.style.display=active&&turnDeadline&&turnPlayerId===state.currentId?'block':'none';
+      if(active&&turnDeadline&&turnPlayerId===state.currentId)updateTurnClock();
+    }
     if (!active) {
       turnDeadline = 0;
       chatLog.replaceChildren();

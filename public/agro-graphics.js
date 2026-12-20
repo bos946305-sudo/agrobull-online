@@ -10,7 +10,7 @@
   // Pixel budgets refer to the actual drawing buffer, not CSS dimensions.
   // Ultra permits native 3840×2160, including a 1920×1080 CSS viewport at DPR 2.
   const PIXELS=Object.freeze({low:1800000,medium:3200000,high:5500000,ultra:3840*2160});
-  const scaleFloor=weak=>weak?.72:.55;
+  const scaleFloor=weak=>weak?.60:.55;
   const clamp = (n,lo,hi) => Math.min(hi,Math.max(lo,n));
   function isLowPower(win, nav) {
     return !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches) ||
@@ -20,7 +20,7 @@
   function policy(settings, weak) {
     const quality = Object.hasOwn(CAPS,settings.quality) ? settings.quality : (weak?'medium':'high');
     const battery = !!settings.battery;
-    const limit = [0,30,60].includes(Number(settings.fps)) ? Number(settings.fps) : (weak?30:60);
+    const limit = [0,30,60].includes(Number(settings.fps)) ? Number(settings.fps) : 60;
     return {quality,battery,fps:battery?30:limit,
       cap:Math.min(CAPS[quality],battery?BATTERY_CAP:Infinity,weak?1.08:Infinity),
       shadows:!weak&&!battery&&quality!=='low',

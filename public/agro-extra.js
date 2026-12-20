@@ -18,7 +18,7 @@
   const mobileProfile = !!window.__agroLowPowerDevice;
 
   let S = {
-    q: mobileProfile ? 'medium' : 'high', fps: mobileProfile ? 30 : 60, fov: window.innerWidth/window.innerHeight<.9?84:72, sens: 100, ui: 100,
+    q: mobileProfile ? 'medium' : (innerWidth*innerHeight*Math.pow(devicePixelRatio||1,2)>=3840*2160?'ultra':'high'), fps: 60, fov: window.innerWidth/window.innerHeight<.9?84:72, sens: 100, ui: 100,
     tod: 'auto', rain: false, battery: false,
     hl: false, hn: false, hv: false, ht: false, hb: false
   };
