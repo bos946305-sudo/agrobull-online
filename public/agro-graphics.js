@@ -5,8 +5,12 @@
   else root.AgroGraphics = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const CAPS = Object.freeze({low:.82, medium:1.08, high:1.38, ultra:1.6});
+  const CAPS = Object.freeze({low:.82, medium:1.08, high:1.38, ultra:2});
   const BATTERY_CAP = .82;
+  // Pixel budgets refer to the actual drawing buffer, not CSS dimensions.
+  // Ultra permits native 3840×2160, including a 1920×1080 CSS viewport at DPR 2.
+  const PIXELS=Object.freeze({low:1800000,medium:3200000,high:5500000,ultra:3840*2160});
+  const scaleFloor=weak=>weak?.72:.55;
   const clamp = (n,lo,hi) => Math.min(hi,Math.max(lo,n));
   function isLowPower(win, nav) {
     return !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches) ||
@@ -16,17 +20,20 @@
   function policy(settings, weak) {
     const quality = Object.hasOwn(CAPS,settings.quality) ? settings.quality : (weak?'medium':'high');
     const battery = !!settings.battery;
-    const limit = [0,30,60].includes(Number(settings.fps)) ? Number(settings.fps) : (weak?30:0);
+    const limit = [0,30,60].includes(Number(settings.fps)) ? Number(settings.fps) : (weak?30:60);
     return {quality,battery,fps:battery?30:limit,
       cap:Math.min(CAPS[quality],battery?BATTERY_CAP:Infinity,weak?1.08:Infinity),
       shadows:!weak&&!battery&&quality!=='low',
       dust:!weak&&!battery&&(quality==='high'||quality==='ultra')};
   }
-  function pixelRatio(settings, weak, deviceDpr, scale=1) {
-    const cap = Math.min(policy(settings,weak).cap, Math.max(.1,Number(deviceDpr)||1));
+  function pixelRatio(settings, weak, deviceDpr, scale=1, width=0, height=0, maxSize=Infinity) {
+    const p=policy(settings,weak);
+    const pixels=Math.min(PIXELS[p.quality],weak?1600000:Infinity,p.battery?1200000:Infinity);
+    const sizeCap=width>0&&height>0?Math.min(Math.sqrt(pixels/(width*height)),maxSize/Math.max(width,height)):Infinity;
+    const cap = Math.min(p.cap, Math.max(.1,Number(deviceDpr)||1),sizeCap);
     // Quantize down so rounding can never exceed the selected cap or native DPR.
-    const desired = cap * clamp(Number(scale)||1,.72,1);
-    return Math.min(cap,Math.max(Math.min(.5,cap),Math.floor((desired+1e-8)*100)/100));
+    const desired = cap * clamp(Number(scale)||1,scaleFloor(weak),1);
+    return Math.min(cap,Math.max(Math.min(.36,cap),Math.floor((desired+1e-8)*100)/100));
   }
   function fov(value, fallback=72) {
     const n=Number(value);
@@ -45,5 +52,5 @@
       return true;
     };
   }
-  return Object.freeze({CAPS,BATTERY_CAP,isLowPower,policy,pixelRatio,fov,createFrameGate});
+  return Object.freeze({CAPS,BATTERY_CAP,PIXELS,scaleFloor,isLowPower,policy,pixelRatio,fov,createFrameGate});
 });

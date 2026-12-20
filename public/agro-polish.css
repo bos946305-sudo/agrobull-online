@@ -21,7 +21,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #garageView{width:min(940px,100%)!important}
 .heroSelect,.wardrobeLayout{display:grid;grid-template-columns:minmax(124px,200px) minmax(0,1fr);gap:16px;align-items:start}
 .characterPreview{position:relative;margin:0;border:1px solid #99774b90;border-radius:15px;background:linear-gradient(160deg,#233833,#101717);overflow:hidden}
-.characterPreview canvas{width:100%;height:auto;display:block;aspect-ratio:256/300}
+.characterPreview .agro-preview-slot{position:relative;width:100%;aspect-ratio:384/450;overflow:hidden;background:radial-gradient(ellipse at 46% 35%,#48605c 0%,#243735 43%,#101919 86%);touch-action:pan-y;cursor:grab}
+.characterPreview .agro-preview-slot:active{cursor:grabbing}
+.characterPreview .agro-preview-surface{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.characterPreview .agro-preview-slot[data-preview-status="unavailable"]::after{content:"3D недоступно";position:absolute;inset:auto 4px 8px;text-align:center;font-size:10px;color:#eed3a0}
 .characterPreview figcaption{line-height:1.25;padding:9px 8px;text-align:center;font-size:10px;font-weight:800;background:#111717;color:#eed3a0;min-height:36px}
 .heroSelect .chargrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-content:start}
 .heroSelect .choice{min-height:93px;align-items:center}
@@ -44,7 +47,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:600px) and (orientation:portrait){
  #garageView .wardrobeLayout{grid-template-columns:1fr!important;gap:12px}
  #garageView .characterPreview{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:46% minmax(0,1fr);align-items:center;padding:8px;gap:5px 9px;background:#141b19}
- #garageView .characterPreview canvas{grid-row:1/span 4;width:100%;max-height:205px;object-fit:contain}
+ #garageView .characterPreview .agro-preview-slot{grid-row:1/span 4;width:100%;max-height:205px}
  #garageView .characterPreview figcaption{grid-column:2;padding:5px;min-height:0}
  #garageView .previewControls{grid-column:2;margin:3px 0}
  #garageView #skinPreviewDetails{grid-column:2;margin:3px 0}
@@ -55,4 +58,4 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 #garageView h1{font-size:clamp(32px,5vw,44px)!important;margin-top:4px}
 #garageView .intro{margin:5px auto 12px!important;max-width:95%!important}
 #garageView .characterPreview{position:sticky;top:0;align-self:start}
-@media(min-width:601px){#garageView .characterPreview canvas{max-height:245px;object-fit:contain}#garageView .characterPreview{padding:6px}}
+@media(min-width:601px){#garageView .characterPreview .agro-preview-slot{max-height:245px}#garageView .characterPreview{padding:6px}}

@@ -22,9 +22,12 @@ function fixture(weak,saved){
   let now=1,changes=0;
   const renderer={
     shadowMap:{enabled:!weak},info:{render:{frame:0}},setPixelRatio(n){this.ratio=n;changes++;},
-    setSize(w,h){this.size=[w,h];},render(){this.info.render.frame++;}
+    setSize(w,h){this.size=[w,h];},
+    setDrawingBufferSize(w,h,dpr){this.size=[w,h];this.ratio=dpr;this.buffer=[Math.floor(w*dpr),Math.floor(h*dpr)];changes++;},
+    render(){this.info.render.frame++;}
   };
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.1,100),dust={visible:true};
+  const light=new T.DirectionalLight();light.castShadow=!weak;light.shadow.mapSize.set(1536,1536);scene.add(light);
   const c=vm.createContext({console,THREE:T,document,renderer,scene,camera,dust,navigator:{},
     socket:{on(){}},performance:{now:()=>now},location:{search:''},innerWidth:weak?390:1280,innerHeight:weak?844:800,devicePixelRatio:2,
     __agroRenderer:renderer,__agroLowPowerDevice:weak,lowPowerMode:weak,AgroGraphics:G,
@@ -44,7 +47,7 @@ function fixture(weak,saved){
     const overlay=document.body.children.find(x=>x.id==='setO');
     overlay.listeners.input({target:{id}});
   };
-  return {c,renderer,camera,scene,dust,storage,change,fire,changes:()=>changes,frame:ms=>{now+=ms;renderer.render(scene,camera);}};
+  return {c,renderer,camera,scene,light,dust,storage,change,fire,changes:()=>changes,frame:ms=>{now+=ms;renderer.render(scene,camera);}};
 }
 for(const weak of [false,true]){
   const f=fixture(weak,{q:'low',fps:60,fov:90,battery:true});
@@ -59,7 +62,8 @@ for(const weak of [false,true]){
   c.devicePixelRatio=.7;c.resize3d();assert(renderer.ratio<=.7);
   c.devicePixelRatio=2;c.resize3d();assert(renderer.ratio<=.82);
   f.change('sB',false);assert.equal(c.AgroSettings.getPreferences().quality,'low');assert.equal(c.AgroPerf.getStats().fpsLimit,60);
-  f.change('sQ','ultra');assert.equal(renderer.shadowMap.enabled,!weak);assert(renderer.ratio<=(weak?1.08:1.6));
+  f.change('sQ','ultra');assert.equal(renderer.shadowMap.enabled,!weak);assert(renderer.ratio<=(weak?1.08:2));
+  if(!weak)assert.equal(f.light.shadow.mapSize.x,2048);
   c.AgroSettings.setFov(81);c.resize3d();f.fire('orientationchange');assert.equal(camera.fov,81);
   assert.equal(JSON.parse(f.storage.get('agro_settings_v1')).fov,81);
   f.change('sB',true);assert.equal(renderer.shadowMap.enabled,false);assert(renderer.ratio<=.82);
@@ -82,4 +86,25 @@ for(const q of Object.keys(G.CAPS))for(const weak of [false,true])for(const batt
   const val=G.pixelRatio(settings,weak,dpr,.99);
   assert(val<=Math.min(G.policy(settings,weak).cap,dpr));
 }
+// Budget/resize: both native 4K and CSS 1080p at DPR 2 can reach UHD.
+const ultra={quality:'ultra',fps:60,battery:false};
+assert.equal(G.pixelRatio(ultra,false,1,1,3840,2160),1);
+assert.equal(G.pixelRatio(ultra,false,2,1,1920,1080),2);
+assert(G.pixelRatio(ultra,false,2,1,3840,2160)<=1);
+for (const quality of Object.keys(G.CAPS))for(const weak of [true,false])for(const battery of [true,false]){
+  const r=G.pixelRatio({quality,battery,fps:60},weak,3,1,3840,2160);
+  const budget=Math.min(G.PIXELS[quality],weak?1600000:Infinity,battery?1200000:Infinity);
+  assert(Math.floor(3840*r)*Math.floor(2160*r)<=budget);
+}
+const uhd=fixture(false,{q:'ultra',fps:60,battery:false});
+uhd.c.innerWidth=1920;uhd.c.innerHeight=1080;uhd.c.devicePixelRatio=2;
+const allocations=uhd.changes();uhd.c.resize3d();
+assert.deepEqual(uhd.renderer.buffer,[3840,2160]);assert.equal(uhd.changes(),allocations+1);
+uhd.c.resize3d();assert.equal(uhd.changes(),allocations+1);
+for(let i=0;i<200;i++)uhd.frame(42);
+assert(uhd.renderer.buffer[0]<3840,'adaptive downscaling under simulated frame delays');
+const gate60=G.createFrameGate();let frames60=0;
+for(let i=0;i<1440;i++)if(gate60(i*1000/144,60))frames60++;
+assert(frames60>=598&&frames60<=601);
+console.log('4K policy: native 3840x2160 at DPR1 and 1920x1080 at DPR2; pixel budgets, single allocation, adaptive recovery and 60 FPS scheduler on simulated 144 Hz.');
 console.log('GRAPHICS REGRESSION OK: actual settings/perf/mobile/resize scripts in VM, desktop/mobile resize, orientation, FOV, shadows, battery DPR, adaptive scale, no double allocation, frame scheduler.');

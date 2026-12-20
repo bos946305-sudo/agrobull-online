@@ -5,6 +5,9 @@
  const T=window.THREE;
  if(!T)return;
  const v=(x,y,z)=>new T.Vector3(x,y,z);
+ // A skin only changes materials. Reuse the immutable derived vertex/weight
+ // buffers for clones of the same GLB mesh, while each player has its own bones.
+ const derived=new WeakMap();
  const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
  const anchors={
    walter:{head:[0,1.91,0],arms:[[[-.24,1.70,0],[-.33,1.39,.065],[-.29,1.22,.277]],[[.24,1.70,0],[.33,1.39,.065],[.29,1.22,.277]]]},
@@ -49,8 +52,15 @@
    const skeleton=new T.Skeleton(bones);
    const out=[];
    for(const mesh of original){
-     const geometry=mesh.geometry.clone();
-     geometry.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld));
+     const matrix=new T.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld);
+     const cacheable=window.AGRO_ASSETS?.isSharedGeometry(mesh.geometry);
+     const key=character+'|'+mesh.name+'|'+matrix.elements.map(n=>Math.round(n*1e7)).join(',');
+     let pool=cacheable?derived.get(mesh.geometry):null;
+     if(cacheable&&!pool){pool=new Map();derived.set(mesh.geometry,pool);}
+     let geometry=pool?.get(key);
+     if(!geometry){
+     geometry=mesh.geometry.clone();
+     geometry.applyMatrix4(matrix);
      const a=geometry.attributes.position,index=new Uint16Array(a.count*4),weights=new Float32Array(a.count*4);
      for(let i=0;i<a.count;i++){
        point.fromBufferAttribute(a,i);
@@ -79,6 +89,10 @@
      }
      geometry.setAttribute('skinIndex',new T.BufferAttribute(index,4));
      geometry.setAttribute('skinWeight',new T.BufferAttribute(weights,4));
+     // A small cap also protects against callers using different root transforms.
+     // Shared derived geometry lives as long as the original model template.
+     if(pool&&pool.size<4){pool.set(key,geometry);window.AGRO_ASSETS.shareGeometry(geometry);}
+     }
      for(const m of [].concat(mesh.material||[])){m.skinning=true;m.needsUpdate=true;}
      const skin=new T.SkinnedMesh(geometry,mesh.material);
      skin.name=mesh.name;skin.castShadow=mesh.castShadow;skin.receiveShadow=mesh.receiveShadow;

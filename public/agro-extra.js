@@ -18,7 +18,7 @@
   const mobileProfile = !!window.__agroLowPowerDevice;
 
   let S = {
-    q: mobileProfile ? 'medium' : 'high', fps: mobileProfile ? 30 : 0, fov: window.innerWidth/window.innerHeight<.9?84:72, sens: 100, ui: 100,
+    q: mobileProfile ? 'medium' : 'high', fps: mobileProfile ? 30 : 60, fov: window.innerWidth/window.innerHeight<.9?84:72, sens: 100, ui: 100,
     tod: 'auto', rain: false, battery: false,
     hl: false, hn: false, hv: false, ht: false, hb: false
   };
@@ -74,7 +74,7 @@
   overlay.style.display = 'none';
   overlay.innerHTML =
     '<div class="modal"><div class="eyebrow">Параметры игры</div><h1 style="font-size:34px">НАСТРОЙКИ</h1>' +
-    '<div class="row2"><label for="sQ">Качество графики</label><select id="sQ"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option><option value="ultra">Ультра</option></select></div>' +
+    '<div class="row2"><label for="sQ">Качество графики</label><select id="sQ"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option><option value="ultra">Ультра / до 4K</option></select></div>' +
     '<div class="row2"><label for="sF">Лимит FPS</label><select id="sF"><option value="0">Без лимита</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></div>' +
     '<div class="row2"><label for="sV">Угол обзора</label><input id="sV" type="range" min="58" max="90"></div>' +
     '<div class="row2"><label for="sS">Чувствительность камеры</label><input id="sS" type="range" min="50" max="200"></div>' +
@@ -162,13 +162,13 @@
   }
 
   const qualityProfiles = {
-    low: {rain:90}, medium: {rain:170}, high: {rain:280}, ultra: {rain:420}
+    low: {rain:90,shadow:512}, medium: {rain:170,shadow:1024}, high: {rain:280,shadow:1536}, ultra: {rain:420,shadow:2048}
   };
   const getPreferences = () => ({quality:S.q,battery:S.battery,fps:S.fps});
   const getPolicy = () => G.policy(getPreferences(),mobileProfile);
   function refreshPixelRatio() {
     if(window.AgroPerf)window.AgroPerf.setPreferences(getPreferences());
-    else renderer.setPixelRatio(G.pixelRatio(getPreferences(),mobileProfile,window.devicePixelRatio));
+    else renderer.setPixelRatio(G.pixelRatio(getPreferences(),mobileProfile,window.devicePixelRatio,1,window.innerWidth,window.innerHeight,renderer.capabilities?.maxTextureSize||Infinity));
   }
   function setFov(value) {
     S.fov = G.fov(value);
@@ -188,6 +188,18 @@
         if (obj.isMesh && obj.material) {
           const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
           materials.forEach(m => { if (m) m.needsUpdate = true; });
+        }
+      });
+    }
+    if(policy.shadows){
+      scene.traverse(light=>{
+        if(!light.isDirectionalLight||!light.castShadow||!light.shadow)return;
+        const shadow=light.shadow,size=Math.min(profile.shadow,renderer.capabilities?.maxTextureSize||profile.shadow);
+        if(shadow.mapSize.x!==size||shadow.mapSize.y!==size){
+          shadow.map?.dispose();shadow.map=null;
+          shadow.mapPass?.dispose();shadow.mapPass=null;
+          shadow.mapSize.set(size,size);
+          renderer.shadowMap.needsUpdate=true;
         }
       });
     }
@@ -256,9 +268,9 @@
     if (obj.isDirectionalLight) directionalLights.push({ light: obj, base: obj.intensity });
   });
   const dayProfiles = {
-    eve: { hemi: 0xbac9db, hemiI: .44, key: 0xffd5a0, keyI: 1.15, bg: 0x4b3528 },
-    night: { hemi: 0x91a6d0, hemiI: .35, key: 0x9bbcff, keyI: .83, bg: 0x28364c },
-    dawn: { hemi: 0xffb8cf, hemiI: .4, key: 0xffc19c, keyI: 1.05, bg: 0x4e3440 }
+    eve: { hemi: 0xc3d9e5, hemiI: .52, key: 0xffdfb8, keyI: 1.19, bg: 0x4b3528 },
+    night: { hemi: 0xa6bad8, hemiI: .42, key: 0xb4ceff, keyI: .92, bg: 0x28364c },
+    dawn: { hemi: 0xe3c6d7, hemiI: .48, key: 0xffd4b8, keyI: 1.12, bg: 0x4e3440 }
   };
   const colorTemp = new T.Color();
   let lightning = 0;

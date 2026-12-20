@@ -34,11 +34,12 @@
   let preferences = window.AgroSettings?.getPreferences() || {
     quality: Object.hasOwn(PIXEL_CAP,saved.q)?saved.q:(weakDevice?'medium':'high'),
     battery:!!saved.battery,
-    fps:[0,30,60].includes(Number(saved.fps))?Number(saved.fps):(weakDevice?30:0)
+    fps:[0,30,60].includes(Number(saved.fps))?Number(saved.fps):(weakDevice?30:60)
   };
   let scale = weakDevice ? 0.98 : 1;
   let tier = 0;
   let lastPixelRatio = 0;
+  let lastWidth=0,lastHeight=0;
   let lastFrameAt = 0;
   let frameAverage = 16.67;
   let cpuAverage = 0;
@@ -52,6 +53,8 @@
   const additiveObjects = [];
 
   const nativeSetPixelRatio = renderer.setPixelRatio.bind(renderer);
+  const nativeSetSize=renderer.setSize.bind(renderer);
+  const nativeSetDrawingBufferSize=renderer.setDrawingBufferSize?.bind(renderer);
   const previousRender = renderer.render.bind(renderer);
 
   function targetFrameMs() {
@@ -60,14 +63,22 @@
   }
 
   function effectivePixelRatio() {
-    return G.pixelRatio(preferences,weakDevice,window.devicePixelRatio,scale);
+    return G.pixelRatio(preferences,weakDevice,window.devicePixelRatio,scale,window.innerWidth,window.innerHeight,renderer.capabilities?.maxTextureSize||Infinity);
   }
 
   function applyPixelRatio(force = false) {
     const next = effectivePixelRatio();
-    if (!force && Math.abs(next-lastPixelRatio)<.009) return;
-    lastPixelRatio = next;
-    nativeSetPixelRatio(next);
+    const width=Math.max(1,window.innerWidth),height=Math.max(1,window.innerHeight);
+    const changedRatio=Math.abs(next-lastPixelRatio)>.00001;
+    const changedSize=width!==lastWidth||height!==lastHeight;
+    if (!force && !changedRatio && !changedSize) return;
+    lastPixelRatio = next;lastWidth=width;lastHeight=height;
+    // Set dimensions and DPR in one allocation. CSS sizes are owned by #scene.
+    if(nativeSetDrawingBufferSize)nativeSetDrawingBufferSize(width,height,next);
+    else{
+      if(changedRatio||force)nativeSetPixelRatio(next);
+      if(changedSize)nativeSetSize(width,height,false);
+    }
   }
 
   // Any later resize/settings call is clamped by the adaptive quality controller.
@@ -120,8 +131,8 @@
     const verySlow = frameAverage > target * 1.48;
     const fast = frameAverage < target * 1.035 && cpuAverage < target * 0.72;
 
-    if (slow && scale > 0.72) {
-      scale = Math.max(0.72, scale - (verySlow ? 0.09 : 0.055));
+    if (slow && scale > G.scaleFloor(weakDevice)) {
+      scale = Math.max(G.scaleFloor(weakDevice), scale - (verySlow ? 0.09 : 0.055));
       lastQualityChange = now;
       samples = 0;
       frameAverage = target;
@@ -162,7 +173,7 @@
       const info = renderer.info && renderer.info.render ? renderer.info.render : {};
       const fps = Math.round(hudFrames * 1000 / Math.max(1, now - lastHudAt));
       hud.textContent = fps + ' FPS · качество ' + scale.toFixed(2) +
-        ' · DPR ×' + lastPixelRatio.toFixed(2) +
+        ' · DPR ×' + lastPixelRatio.toFixed(2) + ' · '+Math.floor(lastWidth*lastPixelRatio)+'×'+Math.floor(lastHeight*lastPixelRatio) +
         '\nвызовов ' + (info.calls || 0) + ' · треугольников ' +
         (Math.round((info.triangles || 0) / 1000)) + 'k';
       hudFrames = 0;
@@ -175,7 +186,7 @@
   renderer.render = function adaptiveRender(sceneArg, cameraArg) {
     const shadowMap = renderer.shadowMap;
     if (shadowMap && shadowMap.enabled && shadowMap.autoUpdate === false) {
-      const interval = tier === 3 ? 2 : tier === 2 ? 3 : 5;
+      const interval = tier === 3 ? 2 : tier === 2 ? 4 : 8;
       if (++shadowCounter >= interval) {
         shadowCounter = 0;
         shadowMap.needsUpdate = true;
@@ -254,6 +265,7 @@
       fpsLimit: G.policy(preferences,weakDevice).fps,
       adaptiveScale: Number(scale.toFixed(3)),
       pixelRatio: lastPixelRatio,
+      drawingBuffer:[Math.floor(lastWidth*lastPixelRatio),Math.floor(lastHeight*lastPixelRatio)],
       tier
     })
   };

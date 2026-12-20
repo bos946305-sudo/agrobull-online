@@ -6,6 +6,7 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 parser=argparse.ArgumentParser(description='Run the real client on Chromium with deterministic fake Socket.IO messages.')
 parser.add_argument('--browser',default=os.environ.get('CHROMIUM_PATH'),help='Path to Chromium, optional with installed Playwright browser')
 parser.add_argument('--screenshots',type=Path,help='Optional folder for visual inspection')
+parser.add_argument('--full-preview',action='store_true',help='Test all 48 real GLB/skin combinations and rotation on the actual browser')
 args=parser.parse_args()
 public=Path(__file__).resolve().parents[1]/'public'
 stub=b"""
@@ -33,17 +34,35 @@ with sync_playwright() as p:
   page.on('pageerror',lambda e: errs.append(str(e)))
   page.on('console',lambda m:logs.append(m.type+': '+m.text) if m.type in ('warning','error') else None)
   page.route('https://**/*',lambda route:route.abort())
-  page.add_init_script("window.requestAnimationFrame=(f)=>{(window.__rafQueue||=[]).push(f);return window.__rafQueue.length};localStorage.setItem('agro_settings_v1',JSON.stringify({q:'low',fps:60,fov:90,battery:true}));localStorage.setItem('agro_account_prompted_v1','1')")
+  page.add_init_script("window.__agroTestReadbacks=0;for(const Context of [window.WebGLRenderingContext,window.WebGL2RenderingContext]){if(!Context)continue;const d=Object.getOwnPropertyDescriptor(Context.prototype,'readPixels');if(d&&typeof d.value==='function'){const read=d.value;Object.defineProperty(Context.prototype,'readPixels',{...d,value:function(...args){window.__agroTestReadbacks++;return read.apply(this,args)}})}};window.requestAnimationFrame=(f)=>{(window.__rafQueue||=[]).push(f);return window.__rafQueue.length};localStorage.setItem('agro_settings_v1',JSON.stringify({q:'low',fps:60,fov:90,battery:true}));localStorage.setItem('agro_account_prompted_v1','1')")
   page.goto(url,wait_until='domcontentloaded',timeout=90000)
   print('loaded',mobile, 'errors',errs,'console',logs[-10:],flush=True);page.wait_for_function("window.AgroPerf && window.AGRO_GUS_CHARACTER?.ready && window.AGRO_SAUL_CHARACTER?.ready && window.AGRO_HUMAN_MODELS?.walter.ready && window.AGRO_HUMAN_MODELS?.jesse.ready",timeout=90000,polling=100)
   print('assets ready',mobile,flush=True);page.wait_for_timeout(300)
-  page.wait_for_function("document.getElementById('heroPreviewName').textContent.length>0",timeout=30000,polling=100)
-  assert page.evaluate("document.getElementById('heroPreview').getContext('2d').getImageData(128,150,1,1).data[3]")>0
+  page.wait_for_function("document.getElementById('heroPreview').dataset.previewStatus==='ready' && document.getElementById('heroPreview').dataset.previewKey.endsWith('|1')",timeout=30000,polling=100)
+  assert page.evaluate("document.getElementById('heroPreview').firstElementChild instanceof HTMLCanvasElement && AGRO_PREVIEW.getStats().renders>0")
   if args.screenshots: page.screenshot(path=str(args.screenshots/('home_mobile.png' if mobile else 'home_desktop.png')))
   # Fitting room actually renders an unowned skin, including a different selected model.
   page.evaluate("document.getElementById('garageBtn').click();document.getElementById('garageCharacter').value='jesse';document.getElementById('garageCharacter').dispatchEvent(new Event('change'));document.querySelector('[data-skin=obsidian]').click()")
-  page.wait_for_function("document.getElementById('garagePreviewName').textContent.includes('Джесси · Чёрный янтарь')",timeout=30000,polling=100)
-  assert page.evaluate("document.getElementById('garagePreview').getContext('2d').getImageData(128,150,1,1).data[3]===255 && walletView().skin==='classic' && walletView().coins===250 && document.getElementById('skinConfirm').disabled")
+  page.wait_for_function("document.getElementById('garagePreview').dataset.previewKey==='jesse|obsidian|1'",timeout=30000,polling=100)
+  assert page.evaluate("document.getElementById('garagePreview').dataset.previewStatus==='ready' && walletView().skin==='classic' && walletView().coins===250 && document.getElementById('skinConfirm').disabled")
+  before_preview=page.evaluate("AGRO_PREVIEW.getStats()")
+  before_reads=page.evaluate('window.__agroTestReadbacks')
+  before_pixels=page.locator('#garagePreview').screenshot()
+  page.evaluate("AGRO_PREVIEW.rotate(.78)")
+  page.wait_for_function("Math.abs(AGRO_PREVIEW.getStats().desired-AGRO_PREVIEW.getStats().angle)<.009")
+  after_preview=page.evaluate("AGRO_PREVIEW.getStats()")
+  assert after_preview['created']==before_preview['created'] and after_preview['renders']>before_preview['renders']
+  assert before_pixels!=page.locator('#garagePreview').screenshot(),'portrait visibly rotates'
+  if args.full_preview:
+   for char in ['walter','jesse','gus','saul']:
+    page.evaluate("(c)=>{const e=document.getElementById('garageCharacter');e.value=c;e.dispatchEvent(new Event('change'))}",char)
+    for skin in page.evaluate("AgroCatalog.items.map(x=>x.id)"):
+     page.evaluate("(s)=>document.querySelector('[data-skin="'+s+'"]').click()",skin)
+     page.wait_for_function("(key)=>document.getElementById('garagePreview').dataset.previewKey===key && document.getElementById('garagePreview').dataset.previewStatus==='ready'",arg=char+'|'+skin+'|1',timeout=30000)
+     assert page.evaluate("walletView().skin==='classic' && walletView().coins===250")
+   print('48 GLB/skin combinations rendered in browser',flush=True)
+  assert page.evaluate("AGRO_PREVIEW.getStats().cacheSize<=AGRO_PREVIEW.getStats().cacheLimit")
+  assert page.evaluate('window.__agroTestReadbacks')==before_reads,'no synchronous WebGL readbacks during rotation or wardrobe selection'
   if args.screenshots: page.screenshot(path=str(args.screenshots/('garage_mobile.png' if mobile else 'garage_desktop.png')))
   page.evaluate("document.getElementById('garageBack').click()")
   stats=lambda:page.evaluate("({fov:camera.fov,shadows:renderer.shadowMap.enabled,dpr:renderer.getPixelRatio(),aspect:camera.aspect,stats:AgroPerf.getStats(),error:window.__agroLastFrameError?.message,renderError:window.__agroRenderError?.message})")
@@ -57,6 +76,13 @@ with sync_playwright() as p:
   page.evaluate("""()=>{let e=document.getElementById('sB');e.checked=false;e.dispatchEvent(new Event('input',{bubbles:true}));let q=document.getElementById('sQ');q.value='high';q.dispatchEvent(new Event('input',{bubbles:true}));}""")
   high=stats();print("high",high,flush=True);assert high['shadows']==(not mobile),high
   assert high['dpr']<= (1.08 if mobile else 1.38),high
+  if not mobile:
+   page.set_viewport_size({'width':1920,'height':1080})
+   page.evaluate("(()=>{const q=document.getElementById('sQ');q.value='ultra';q.dispatchEvent(new Event('input',{bubbles:true}));resize3d()})()")
+   assert page.evaluate("renderer.getDrawingBufferSize(new THREE.Vector2()).toArray().join('x')==='3840x2160'")
+   page.set_viewport_size({'width':1050,'height':760})
+   page.evaluate("(()=>{const q=document.getElementById('sQ');q.value='high';q.dispatchEvent(new Event('input',{bubbles:true}));resize3d()})()")
+
   # Four real character models plus GLB skin variants.
   result=page.evaluate("""()=>{
       const players=['walter','jesse','gus','saul'].map((character,i)=>({id:'p'+i,name:character,character,skin:['ivory','emerald','lawyer','royal'][i],alive:true,handCount:3,rides:0,fallAt:3,hand:[]}));

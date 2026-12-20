@@ -15,6 +15,14 @@
   async function load(){
    try{
     template=await window.AGRO_LOAD_GLB('/models/'+file);
+    // The existing cloth swatches already contain a fine weave. Reuse those
+    // exact textures as subtle height detail on capable GPUs, not on faces.
+    if(!window.__agroLowPowerDevice)template.traverse(o=>{
+      if(!o.isMesh||!o.material?.map||!/^(AgroCloth|Shirt|Trousers)/.test(o.material.name))return;
+      o.material.bumpMap=o.material.map;
+      o.material.bumpScale=.006;
+      o.material.needsUpdate=true;
+    });
     api.ready=true;window.__agroRefreshActors?.();
    }catch(e){api.error=e.message;console.warn('AGROBULL model fallback:',id,e);}
   }

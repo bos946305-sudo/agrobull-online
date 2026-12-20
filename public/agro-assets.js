@@ -6,6 +6,27 @@
   const variants=new WeakMap();
   const references=new WeakMap();
   const sharedResources=new WeakSet();
+  // Retain source atlas pixels in a small LRU. A new skin still uses the
+  // identical recoloring algorithm, but need not redraw/read the atlas again.
+  const atlasPixels=new Map();
+  let atlasBytes=0,atlasReads=0,variantBuilds=0;
+  const atlasLimit=()=>window.__agroLowPowerDevice?8*1024*1024:16*1024*1024;
+  function basePixels(base,ctx,width,height){
+    let source=atlasPixels.get(base);
+    if(source){atlasPixels.delete(base);atlasPixels.set(base,source);return source;}
+    ctx.drawImage(base.image,0,0);
+    source=ctx.getImageData(0,0,width,height).data;atlasReads++;
+    if(source.byteLength<=atlasLimit()){
+      atlasPixels.set(base,source);atlasBytes+=source.byteLength;
+      while(atlasBytes>atlasLimit()){
+        const first=atlasPixels.keys().next().value;
+        atlasBytes-=atlasPixels.get(first).byteLength;atlasPixels.delete(first);
+      }
+    }
+    return source;
+  }
+  const shareGeometry=geometry=>sharedResources.add(geometry);
+  const isSharedGeometry=geometry=>sharedResources.has(geometry);
   function share(root){root.traverse(o=>{if(!o.isMesh)return;if(o.geometry)sharedResources.add(o.geometry);for(const m of [].concat(o.material||[])){sharedResources.add(m);if(m.map)sharedResources.add(m.map);}});}
   function suitTexture(base,skin){
     if(!base?.image||skin==='classic')return base;
@@ -17,8 +38,9 @@
     const canvas=document.createElement('canvas');
     canvas.width=base.image.width;canvas.height=base.image.height;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
-    ctx.drawImage(base.image,0,0);
-    const data=ctx.getImageData(0,0,canvas.width,canvas.height),a=data.data;
+    const source=basePixels(base,ctx,canvas.width,canvas.height);
+    const data=ctx.createImageData(canvas.width,canvas.height),a=data.data;
+    a.set(source);variantBuilds++;
     const color=[item.tint>>16,(item.tint>>8)&255,item.tint&255];
     for(let i=0;i<a.length;i+=4){
       const r=a[i],g=a[i+1],b=a[i+2];
@@ -113,5 +135,5 @@
       m.dispose();
     }
   }
-  window.AGRO_ASSETS={share,applySuit,batchGroup,disposeActor};
+  window.AGRO_ASSETS={share,shareGeometry,isSharedGeometry,applySuit,batchGroup,disposeActor,getStats:()=>({atlasBytes,atlasReads,variantBuilds})};
 })();
