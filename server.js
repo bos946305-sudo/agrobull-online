@@ -146,6 +146,7 @@ function personalizedState(room, viewerId) {
     rodeo: game.rodeo,
     begging: game.begging ? { id: game.begging.id, status: game.begging.status, fromId: game.begging.fromId, callerId: game.begging.callerId, toId: game.begging.toId, expiresAt: game.begging.expiresAt } : null,
     winnerId: game.winnerId,
+    winnerName: game.winnerName || null,
     players: room.players.map(p => ({
       id: p.id, name: p.name, character: p.character, skin: p.skin,
       rating: Number.isFinite(p.rating) ? p.rating : null,
@@ -180,7 +181,8 @@ function finishGame(room, winnerId) {
   room.game.phase = 'finished';
   room.game.currentId = null;
   room.game.winnerId = winnerId || null;
-  room.game.message = winnerId ? `${playerById(room, winnerId)?.name || 'Игрок'} победил!` : 'Игра завершена';
+  room.game.winnerName = winnerId ? playerById(room, winnerId)?.name || 'Игрок' : null;
+  room.game.message = winnerId ? `${room.game.winnerName} победил!` : 'Игра завершена';
   broadcastState(room);
   if (typeof io.settleRankedRoom === 'function') {
     io.settleRankedRoom(room, winnerId || null, 'cards', room.game.gameId).catch(error => {

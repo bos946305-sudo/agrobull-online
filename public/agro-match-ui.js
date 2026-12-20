@@ -19,6 +19,13 @@
    cards:(v.cards||[]).map(c=>({icon:c.icon||'🃏',name:c.name||'Карта',matches:c.matchesTable})),
    key:[state.gameId,state.round,r.startedAt,r.playerId,!!r.saved,!!r.revenged].join('|')};
  }
+ function result(state,selfId){
+  const won=!!state.winnerId&&state.winnerId===selfId;
+  // Compatibility with older servers: finished message is authored by server,
+  // not by chat. Prefer the winner snapshot retained when the match ended.
+  const name=state.winnerName||find(state,state.winnerId)?.name||(/^(.*?) победил!$/.exec(state.message||'')?.[1])||null;
+  return {won,name,reward:won?80:15};
+ }
  function playerKey(state,selfId){
   return JSON.stringify([selfId,state.phase,state.currentId,(state.players||[]).map(p=>[p.id,p.name,p.character,p.alive,p.handCount,p.rides,p.fallAt,p.ability?.id,p.abilityUsed])]);
  }
@@ -27,5 +34,5 @@
  // Local, original bark lines. No imitation of an actor's real voice.
  const VOICES={gus:{rate:.9,pitch:.79},saul:{rate:1.08,pitch:1.12},walter:{rate:.93,pitch:.93},jesse:{rate:1.13,pitch:1.23}};
  const LINES={gus:['Проверим расчёт.','Решение принято.'],saul:['Убедительная история.','Аргумент принят.'],walter:['Всё по плану.','Посмотрим на результат.'],jesse:['Давай проверим!','Вот это поворот!']};
- return {verdict,playerKey,HAND_MODES,nextHand,VOICES,LINES};
+ return {verdict,result,playerKey,HAND_MODES,nextHand,VOICES,LINES};
 });

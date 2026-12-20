@@ -81,3 +81,11 @@ assert.equal(hudNodes.get('#hand').children[0],firstCard,'card DOM node is retai
 assert.equal(hudNodes.get('#leftpanel').children[0],firstPlayer,'player DOM node is retained across clicks');
 h.gameState={...board,currentId:'b'};h.renderGameState(h.gameState);assert.equal(firstCard.disabled,true);assert.equal(hudNodes.get('#playBtn').disabled,true);
 console.log('HAND/HUD COMPARISON OK: 61 clicks retain all 3 card nodes and 2 player tags; live turn validation.');
+
+const finished={phase:'finished',winnerId:'b',winnerName:'Бот Хаос',players:[players[0]],message:'Бот Хаос победил!'};
+assert.deepEqual(M.result(finished,'a'),{won:false,name:'Бот Хаос',reward:15});
+assert.deepEqual(M.result({...finished,winnerName:null},'a'),{won:false,name:'Бот Хаос',reward:15});
+assert.deepEqual(M.result({...finished,winnerId:'a',winnerName:'Артём'},'a'),{won:true,name:'Артём',reward:80});
+assert.equal(M.result({phase:'finished',winnerId:null},null).won,false);
+assert.equal(M.result({phase:'finished',winnerId:null},null).reward,15);
+console.log('RESULT TESTS OK: retained winner, old snapshot compatibility, win/loss reward presentation, no false winner.');
