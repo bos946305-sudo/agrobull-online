@@ -6,6 +6,7 @@
  'use strict';
  const T=window.THREE;
  if(!T||!window.__agroRenderer||typeof createCharacter!=='function'){
+  window.AgroGraphicsDiag?.state('preview','unavailable');
   const update=()=>{
    for(const id of ['heroPreview','garagePreview']){
     const slot=document.getElementById(id);if(!slot)continue;
@@ -30,6 +31,7 @@
  const key=new T.DirectionalLight(0xffe9d6,1.35);key.position.set(2,3.8,4.2);stage.add(key);
  const fill=new T.DirectionalLight(0xd4e7fa,.42);fill.position.set(-3,1.4,3);stage.add(fill);
  const edge=new T.DirectionalLight(0x83c8dc,.85);edge.position.set(-3,2,-3);stage.add(edge);
+ let idleTimer=null;
  let renderer=null, surface=null, current=null, activeSlot=null, lastKey='';
  let frameTimer=null, releaseTimer=null, lastDraw=-Infinity, failed=false, lost=false;
  let failedSlot=null;
@@ -82,10 +84,18 @@
   if(cap)cap.textContent=nameFor(s)+(message?' · '+message:'');
   s.slot.dataset.previewStatus=message?'unavailable':'ready';s.slot.dataset.previewCharacter=s.character;s.slot.dataset.fallbackLabel=nameFor(s)+' · базовый портрет';
  }
+ function modelCaption(s){
+   if(!s.ready){
+    const model=s.character==='gus'?window.AGRO_GUS_CHARACTER:s.character==='saul'?window.AGRO_SAUL_CHARACTER:window.AGRO_HUMAN_MODELS?.[s.character];
+    const caption=document.getElementById(s.slot.id+'Name');
+    if(caption&&model?.load)caption.textContent=nameFor(s)+(model.error?' · базовая модель':' · загрузка модели…');
+   }
+ }
  function createRenderer(s){
   if(renderer)return true;
   if(failed&&failedSlot===s.slot)return false;
   failed=false;
+  window.AgroGraphicsDiag?.state('preview','creating');
   try{
    surface=document.createElement('canvas');
    surface.className='agro-preview-surface';
@@ -103,22 +113,23 @@
    const ownSurface=surface;
    surface.addEventListener('webglcontextlost',e=>{
     if(surface!==ownSurface)return;
-    e.preventDefault();lost=true;lastKey='';
+    e.preventDefault();lost=true;lastKey='';window.AgroGraphicsDiag?.state('preview','lost');
     const sel=selection();if(sel)showStatus(sel,'3D временно недоступно');
    });
    surface.addEventListener('webglcontextrestored',()=>{
     if(surface!==ownSurface)return;
-    lost=false;lastKey='';pixelWidth=pixelHeight=0;refresh();
+    lost=false;lastKey='';pixelWidth=pixelHeight=0;window.AgroGraphicsDiag?.state('preview','restoring');refresh();
    });
-   stats.contexts++;return true;
+   stats.contexts++;window.AgroGraphicsDiag?.state('preview','ready');return true;
   }catch(error){
-   failed=true;failedSlot=s.slot;stats.contextFailures++;
+   failed=true;failedSlot=s.slot;stats.contextFailures++;window.AgroGraphicsDiag?.state('preview','creation-failed');
    renderer?.dispose();renderer=null;surface?.remove();surface=null;
    console.warn('AGROBULL fitting-room WebGL unavailable:',error.message);
    showStatus(s,'3D недоступно');return false;
   }
  }
  function release(){
+  clearTimeout(idleTimer);
   if(frameTimer!==null){clearTimeout(frameTimer);frameTimer=null;}
   if(releaseTimer!==null){clearTimeout(releaseTimer);releaseTimer=null;}
   pointer=null;
@@ -129,7 +140,7 @@
   const node=surface;
   renderer=null;surface=null;lost=false;failed=false;failedSlot=null;
   // Dispose the preview context only, never the renderer used by the game.
-  if(old){old.dispose();old.forceContextLoss?.();}
+  if(old){window.AgroGraphicsDiag?.state('preview','released');old.dispose();old.forceContextLoss?.();}
   node?.remove();
  }
  function scheduleRelease(){
@@ -147,7 +158,7 @@
   return [width,Math.round(width/ASPECT)];
  }
  function draw(){
-  frameTimer=null;
+  frameTimer=null;clearTimeout(idleTimer);
   const s=selection();
   if(!s){pointer=null;scheduleRelease();return;}
   if(releaseTimer!==null){clearTimeout(releaseTimer);releaseTimer=null;}
@@ -168,24 +179,40 @@
     const delta=normalize(desired-angle);
     angle=normalize(pointer||Math.abs(delta)<.008?desired:angle+delta*.38);
    }
+   // Only the two original mascots animate on the home screen. Their card-table
+   // bones are reused in a standing rest pose. Fitting-room canvases remain static.
+   const time=performance.now();
+   const live=!s.garage&&s.ready&&['red','vega'].includes(s.character)&&!!window.Night&&
+     !window.Night.settings.reduce&&!window.AgroSettings?.getPreferences().battery;
+   if(live&&!current.idle)current.idle=window.AGRO_NATIVE_RIG?.attach(current.actor,s.character);
+   if(current.idle){
+     const rig=current.idle;
+     window.AGRO_NATIVE_RIG.pose(rig,live?time:0,'idle',1,live?.48*Math.sin(time*.0008):0);
+     for(const leg of rig.hips){leg.hip.rotation.set(0,0,0);leg.knee.rotation.set(0,0,0);}
+     for(const arm of rig.arms){arm.shoulder.rotation.set(0,0,0);arm.elbow.rotation.set(0,0,0);}
+     if(!live){rig.eyes.scale.y=rig.pupils.scale.y=1;rig.head.rotation.set(0,0,0);}
+   }
    const turn=s.garage?angle:.12;
    const [width,height]=dimensions(s);
    const drawKey=s.slot.id+'|'+actorKey+'|'+turn.toFixed(5)+'|'+width+'x'+height;
-   if(!switched&&drawKey===lastKey)return;
+   if(!live&&!switched&&drawKey===lastKey&&!current.wasLive){modelCaption(s);return;}
+   current.wasLive=live;
    if(width!==pixelWidth||height!==pixelHeight){
     renderer.setSize(width,height,false);pixelWidth=width;pixelHeight=height;
     cam.aspect=width/height;cam.updateProjectionMatrix();
    }
    if(s.garage){cam.position.set(0,1.50,4.65);cam.lookAt(0,1.17,0);}
-   else{cam.position.set(0,1.72,3.25);cam.lookAt(0,1.54,0);}
+   else{cam.position.set(0,1.73,2.92);cam.lookAt(0,1.54,0);}
    pivot.rotation.y=turn;
    renderer.render(stage,cam);
-   lastDraw=performance.now();lastKey=drawKey;stats.renders++;
+   lastDraw=performance.now();lastKey=drawKey;stats.renders++;window.AgroGraphicsDiag?.draw('preview');
    s.slot.dataset.previewKey=actorKey;
    showStatus(s,'');
+   modelCaption(s);
    if(s.garage&&Math.abs(normalize(desired-angle))>=.008)refresh();
+   else if(live)idleTimer=setTimeout(refresh,weak?100:65);
   }catch(error){
-   lastKey='';showStatus(s,'3D временно недоступно');
+   lastKey='';window.AgroGraphicsDiag?.state('preview','render-failed');showStatus(s,'3D временно недоступно');
    console.warn('AGROBULL portrait render skipped:',error.message);
   }
  }
@@ -208,7 +235,7 @@
   if(!Number.isFinite(delta)||!selection()?.garage)return;
   desired=normalize(desired+delta);refresh();
  }
- window.AGRO_PREVIEW={refresh,rotate,isActive:()=>!!activeSlot&&!!renderer&&document.getElementById('mainOverlay')?.style.display!=='none'&&document.getElementById(activeSlot.id==='garagePreview'?'garageView':'homeView')?.style.display!=='none',getStats:()=>({...stats,cacheSize:cache.size,cacheLimit:CACHE_LIMIT,
+ window.AGRO_PREVIEW={refresh,rotate,reset(){angle=desired=.12;refresh();},isActive:()=>!!activeSlot&&!!renderer&&document.getElementById('mainOverlay')?.style.display!=='none'&&document.getElementById(activeSlot.id==='garagePreview'?'garageView':'homeView')?.style.display!=='none',getStats:()=>({...stats,cacheSize:cache.size,cacheLimit:CACHE_LIMIT,
   angle,desired,active:!!selection(),context:!!renderer,renderWidth:pixelWidth,renderHeight:pixelHeight})};
  document.getElementById('skinPrevious')?.addEventListener('click',()=>rotate(-STEP));
  document.getElementById('skinNext')?.addEventListener('click',()=>rotate(STEP));

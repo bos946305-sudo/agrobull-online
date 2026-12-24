@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const AB2 = {
+  red: { id: 'fake', name: 'Ложный след', hint: 'Скрыть настоящее число своих карт' },
+  vega: { id: 'jam', name: 'Ночная тишина', hint: 'Заблокировать способности соперника' },
   walter: { id: 'fake', name: 'Подделка данных', hint: 'Соперники видят неверное число твоих карт' },
   saul: { id: 'jam', name: 'Глушилка', hint: 'Заблокировать умения соперника' },
   jesse: { id: 'seat', name: 'Смена мест', hint: 'Поменяться местами с соперником (только в свой ход)' },
@@ -207,7 +209,7 @@ module.exports = function attachAbilities(io, ctx = {}) {
       const game = state.game;
       const player = state.player;
 
-      if (game.phase !== 'playing' || !player.alive) {
+      if (game.begging?.status === 'pending' || game.phase !== 'playing' || !player.alive) {
         return sendError('Сейчас умение недоступно.');
       }
 

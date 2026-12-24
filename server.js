@@ -63,7 +63,7 @@ function safeText(value, fallback, max = 18) {
   return clean || fallback;
 }
 function profileFrom(data = {}) {
-  const allowedCharacters = new Set(['walter', 'saul', 'jesse', 'gus']);
+  const allowedCharacters = new Set(['walter', 'saul', 'jesse', 'gus', 'red', 'vega']);
   const character = allowedCharacters.has(data.character) ? data.character : 'walter';
   const skin = catalog.get(data.skin) ? data.skin : 'classic';
   return { name: safeText(data.name, 'Игрок'), character, skin };
@@ -82,6 +82,8 @@ function profileForSocket(socket, data = {}) {
 }
 function skillFor(player) {
   return ({
+    red: { id: 'redraw', name: 'Запасной туз', hint: 'Заменить одну свою карту картой из резерва' },
+    vega: { id: 'scout', name: 'Ночной дозор', hint: 'Тайно посмотреть одну карту из последней выкладки' },
     walter: { id: 'swap', name: 'Химический обмен', hint: 'Поменять одну карту на случайную карту соперника' },
     saul: { id: 'beg', name: 'Адвокатская мольба', hint: 'Если тебя подозревают, умоли не проверять карты до конца круга стола' },
     jesse: { id: 'peek', name: 'Подглядеть', hint: 'Тайно посмотреть карты одного соперника' },
@@ -97,6 +99,7 @@ function publicLobby(room) {
     code: room.code,
     hostId: room.hostId,
     ranked: !!room.ranked,
+    settingsLocked: !!(room.ranked || room.quickMode || room.tournament),
     pokerActive: !!(room.poker && room.poker.phase !== 'finished'),
     players: room.players.map(p => ({
       id: p.id, name: p.name, character: p.character, skin: p.skin,
@@ -129,6 +132,7 @@ function personalizedState(room, viewerId) {
     ranked: !!room.ranked,
     round: game.round,
     mode: game.mode || 'classic',
+    abilitiesEnabled: io.settingsOf?.(room.code)?.abilities !== false,
     table: game.table,
     table2: game.table2 || null,
     event: game.event || null,
@@ -150,7 +154,7 @@ function personalizedState(room, viewerId) {
     players: room.players.map(p => ({
       id: p.id, name: p.name, character: p.character, skin: p.skin,
       rating: Number.isFinite(p.rating) ? p.rating : null,
-      alive: p.alive, rides: p.rides, fallAt: 6,
+      alive: p.alive, rides: p.rides, fallAt: game.mode === 'sprint' ? 1 : 6,
       handCount: io.abilities ? io.abilities.shownCount(room, p, viewerId) : p.hand.length,
       ability: skillFor(p),
       ability2: io.abilities ? io.abilities.info(room, p, viewerId) : null,
@@ -202,7 +206,12 @@ function dealRound(room, afterId = null) {
   if (io.cardFx) io.cardFx.extendDeck(room, deck);
   shuffle(deck);
   for (const p of room.players) p.hand = [];
-  for (let i = 0; i < 5; i++) for (const p of alive) p.hand.push(deck.pop());
+  const sprint = !room.ranked && io.settingsOf?.(room.code)?.mode === 'sprint';
+  for (let i = 0; i < (sprint ? 3 : 5); i++) for (const p of alive) p.hand.push(deck.pop());
+  // No spare cards remain at a four-player classic table. Each redraw needs a distinct draw.
+  const missing = alive.filter(p => p.character === 'red' && !p.abilityUsed).length - deck.length;
+  const reserve = deck.slice();
+  for (let i = 0; i < missing; i++) reserve.push({ ...CROPS[Math.floor(Math.random()*CROPS.length)] });
   const table = CROPS[Math.floor(Math.random() * CROPS.length)];
   if (room.game) room.game.dir = 1;
   let first = afterId ? nextPlayerWithCards(room, afterId) : alive[0];
@@ -211,6 +220,7 @@ function dealRound(room, afterId = null) {
   const previousGameId = room.game?.gameId;
   room.game = {
     gameId: previousGameId || id(),
+    reserve,
     phase: 'playing',
     round: (room.game?.round || 0) + 1,
     table,
@@ -233,6 +243,12 @@ function startRoomGame(room) {
   for (const p of room.players) { p.alive = true; p.rides = 0; p.fallAt = settings.fallMin+Math.floor(Math.random()*(settings.fallMax-settings.fallMin+1)); p.abilityUsed = false; p.cursed = false; p.ab2 = null; p.fake = null; p.jam = null; }
   // Snapshot accounts once at match start; guest and bot matches stay unranked.
   if (!room.tournament && typeof io.prepareRankedRoom === 'function') io.prepareRankedRoom(room, 'cards');
+  // Only classic card rules qualify for card rating outside tournaments.
+  room.casualCardMode = !room.tournament && ['sprint','chaos','double'].includes(settings.mode);
+  if (room.casualCardMode) room.ranked = false;
+  if (settings.mode === 'sprint' && !room.tournament) {
+    for (const p of room.players) p.fallAt = 1;
+  }
   // A room can run only one mode at a time. Clear a finished dice match before cards start.
   room.dice = null;
   room.game = { gameId: id(), round: 0 };
@@ -266,7 +282,7 @@ function clearBeggingProtectionAtTurn(game, nextPlayerId) {
   }
 }
 
-function resolveCall(room, caller) {
+function resolveCall(room, caller, trigger = "manual") {
   const game = room.game;
   const last = game.lastPlay;
   if (!last || game.phase !== 'playing' || isBeggingDecisionPending(game) || isBeggingProtectionActive(game, last.playerId)) return;
@@ -296,6 +312,7 @@ function resolveCall(room, caller) {
     table: { ...game.table },
     isLie,
     callerId: caller.id,
+    trigger,
     callerName: caller.name,
     playedById: playedBy.id,
     playedByName: playedBy.name,
@@ -314,6 +331,7 @@ function resolveCall(room, caller) {
   game.rodeo = {
     playerId: loser.id,
     callerId: caller.id,
+    trigger,
     level: loser.rides,
     threshold: out ? loser.rides : 6,
     out,
@@ -326,6 +344,7 @@ function resolveCall(room, caller) {
   game.message = isLie
     ? `БЛЕФ РАСКРЫТ: ${playedBy.name} положил неверные карты (${falseCards.map(card => card.name).join(', ')}) вместо подходящих культур (${acceptedCrops}). ${caller.name} правильно раскрыл блеф — ${loser.name} на быка!`
     : `ОБВИНЕНИЕ ОШИБОЧНО: карты ${playedBy.name} соответствуют столу (${acceptedCrops})${bullsAreWild ? ' или являются быками' : ''}. ${caller.name} ошибся — на быка!`;
+  if (trigger === "last-card") game.message = `Автопроверка последней карты: ${playedBy.name} ${isLie ? "блефовал" : "сыграл честно"}. На быка: ${loser.name}.`;
   if (io.cardFx) io.cardFx.afterCall(room, { loser, caller, playedBy, fxr });
   broadcastState(room);
 
@@ -369,6 +388,32 @@ function publishQuickQueueStatus() {
 }
 const quickQueueHeartbeat = setInterval(publishQuickQueueStatus, 2500);
 if (typeof quickQueueHeartbeat.unref === 'function') quickQueueHeartbeat.unref();
+
+// Only the guest countdown is disposable. Once any mode starts, normal
+// match/reconnect/leave handling owns the room.
+function pendingQuickRoom(room) {
+  return room?.quickPending && rooms.get(room.code) === room &&
+    !room.game && !room.dice && !room.poker;
+}
+function cancelQuickRoom(room, message, leavingSocket = null) {
+  if (!pendingQuickRoom(room)) return false;
+  room.quickPending = false;
+  rooms.delete(room.code); // Invalidates every old countdown before notifying clients.
+  for (const player of room.players) {
+    const peer = player.socketId === leavingSocket?.id ? leavingSocket : io.sockets.sockets.get(player.socketId);
+    if (!peer || peer.data.roomCode !== room.code || peer.data.playerId !== player.id) continue;
+    peer.leave(room.code);
+    peer.data.roomCode = null;
+    peer.data.playerId = null;
+    peer.data.voice = false;
+    delete peer.data.voiceRequestId;
+    if (peer.connected) peer.emit('quickMatchCancelled', {
+      roomCode: room.code,
+      message: peer === leavingSocket ? 'Быстрая игра отменена.' : message
+    });
+  }
+  return true;
+}
 
 function roomError(socket, message) { socket.emit('roomError', { message }); }
 
@@ -444,6 +489,7 @@ io.on('connection', socket => {
       players: [hostPlayer, guestPlayer],
       game: null,
       quickMode: mode,
+      quickPending: true,
       ranked,
       rankedResultRecorded: false,
       rankedAccounts: ranked ? [
@@ -464,24 +510,23 @@ io.on('connection', socket => {
 
     const countdownSeconds = 8;
     io.to(code).emit('quickMatchFound', {
-      mode, ranked: !!room.ranked, countdown: countdownSeconds,
+      roomCode: code, mode, ranked: !!room.ranked, countdown: countdownSeconds,
       ratingDistance: match ? match.distance : 0
     });
     for (let seconds = countdownSeconds - 1; seconds >= 1; seconds--) {
       setTimeout(() => {
-        if (rooms.get(code) === room && !room.game &&
-            !(room.dice && room.dice.phase !== 'finished')) {
-          io.to(code).emit('quickMatchCountdown', { mode, seconds });
+        if (pendingQuickRoom(room)) {
+          io.to(code).emit('quickMatchCountdown', { roomCode: code, mode, seconds });
         }
       }, (countdownSeconds - seconds) * 1000);
     }
     setTimeout(() => {
-      if (rooms.get(code) !== room) return;
-      if (mode === 'dice') {
-        if (typeof io.startDiceRoom === 'function') io.startDiceRoom(room);
-      } else {
-        startRoomGame(room);
-      }
+      if (!pendingQuickRoom(room)) return;
+      const started = mode === 'dice'
+        ? (typeof io.startDiceRoom === 'function' && io.startDiceRoom(room))
+        : startRoomGame(room);
+      if (started) room.quickPending = false;
+      else cancelQuickRoom(room, 'Матч не запустился. Начни новый поиск соперника.');
     }, countdownSeconds * 1000);
   });
 
@@ -568,6 +613,27 @@ io.on('connection', socket => {
     const skill = skillFor(player);
     if (data.type !== skill.id) return roomError(socket, 'Это умение недоступно выбранному персонажу.');
     if (player.abilityUsed) return roomError(socket, 'Умение уже использовано в этом матче.');
+
+    if (game.begging?.status === 'pending' && skill.id !== 'beg') return roomError(socket, 'Дождись решения о защите.');
+    if (skill.id === 'redraw' || skill.id === 'scout') {
+      if (game.phase !== 'playing' || !player.alive || player.id !== game.currentId)
+        return roomError(socket, 'Дождись своего хода.');
+      if (skill.id === 'redraw') {
+        if (!Number.isInteger(data.index) || !player.hand[data.index] || !game.reserve.length)
+          return roomError(socket, 'Выбери одну карту.');
+        player.hand[data.index] = game.reserve.pop();
+        game.message = player.name + ' берёт карту из резерва.';
+      } else {
+        const play = game.lastPlay;
+        if (!play?.cards?.length || play.playerId === player.id) return roomError(socket, 'Нет чужой выкладки.');
+        const { icon, name } = play.cards[Math.floor(Math.random()*play.cards.length)];
+        socket.emit('privatePeek', { targetId: play.playerId, name: 'Одна из выложенных карт', cards: [{icon, name}] });
+        game.message = player.name + ' изучает последнюю выкладку.';
+      }
+      player.abilityUsed = true;
+      broadcastState(room);
+      return;
+    }
 
     if (skill.id === 'swap') {
       if (game.phase !== 'playing' || !player.alive || game.currentId !== player.id) return roomError(socket, 'Обмен можно сделать только в свой ход.');
@@ -665,7 +731,7 @@ io.on('connection', socket => {
       const automaticCaller = survivors.find(p => p.id !== player.id && p.hand.length > 0);
       if (automaticCaller) {
         game.currentId = automaticCaller.id;
-        resolveCall(room, automaticCaller);
+        resolveCall(room, automaticCaller, "last-card");
         reply(true);
         return;
       }
@@ -690,7 +756,7 @@ io.on('connection', socket => {
     if (isBeggingDecisionPending(game)) return roomError(socket, 'Сол решает, умолять ли о защите. Подожди до 10 секунд.');
     if (isBeggingProtectionActive(game, game.lastPlay.playerId)) return roomError(socket, '⚖️ Сол умолил о защите: его нельзя подозревать до завершения круга стола.');
     const accused = playerById(room, game.lastPlay.playerId);
-    if (accused && accused.character === 'saul' && !accused.abilityUsed) {
+    if (accused && accused.character === 'saul' && !accused.abilityUsed && io.settingsOf?.(room.code)?.abilities !== false && !(accused.jam && game.round <= accused.jam.untilRound)) {
       const duration = 10_000;
       const challenge = { id: id(), status: 'pending', fromId: accused.id, callerId: caller.id, expiresAt: Date.now() + duration };
       game.begging = challenge;
@@ -724,6 +790,7 @@ function leaveCurrentRoom(socket) {
   const code = socket.data.roomCode;
   const room = code && rooms.get(code);
   if (!room) return;
+  if (cancelQuickRoom(room, 'Соперник вышел до начала. Начни новый поиск.', socket)) return;
   const playerId = socket.data.playerId;
   const activeDice = !!(room.dice && room.dice.phase !== 'finished');
   const activePoker = !!(room.poker && room.poker.phase !== 'finished');

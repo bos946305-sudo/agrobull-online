@@ -241,6 +241,5 @@
       if(typeof window.__agroRefreshActors==='function')window.__agroRefreshActors();
     }finally{loading=false;}
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});
-  else load();
+  api.load=load;
 })();

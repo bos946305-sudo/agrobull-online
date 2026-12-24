@@ -103,7 +103,7 @@
     const sx=Math.abs(root.scale.x)||1,sy=Math.abs(root.scale.y)||1,sz=Math.abs(root.scale.z)||1;
     rig.scale.set(1/sx,1/sy,1/sz);
     root.add(rig);
-    const narrow=['walter','jesse'].includes(record.player?.character);
+    const narrow=['walter','jesse','red','vega'].includes(record.player?.character);
     const arms=native?null:{left:makeArm(rig,-1,cloth,skin,narrow),right:makeArm(rig,1,cloth,skin,narrow)};
     if(native&&record.player?.character==='gus')rig.rotation.y=Math.PI;
     if(native)window.AGRO_NATIVE_RIG.pose(native,performance.now());
@@ -123,10 +123,14 @@
     r.animState.action={type,params,start:performance.now(),duration:duration[type]||900};
   }
   let lastState=null,lastPlayKey='',lastRevealKey='',lastBegKey='',lastRodeoKey='',lastCurrentId=null,lastPhase=null;
+  const revealKey=s=>[s.gameId,s.round,s.lastPlay?.playerId,s.pileCount,s.reveal?.playedById,s.reveal?.callerId,s.reveal?.isLie].join(':');
   function onState(state){
     if(!state||!Array.isArray(state.players))return;
-    if(!lastState){lastState=state;lastCurrentId=state.currentId;lastPhase=state.phase;if(state.lastPlay)lastPlayKey=[state.gameId,state.round,state.pileCount,state.lastPlay.playerId,state.lastPlay.count].join(':');if(state.reveal)lastRevealKey=[state.reveal.playedById,state.reveal.callerId,state.reveal.loserId,state.reveal.isLie?1:0,state.phase].join(':');if(state.begging)lastBegKey=[state.begging.id,state.begging.status].join(':');if(state.rodeo)lastRodeoKey=[state.rodeo.playerId,state.rodeo.startedAt].join(':');return;}
+    if(!lastState){lastState=state;lastCurrentId=state.currentId;lastPhase=state.phase;if(state.lastPlay)lastPlayKey=[state.gameId,state.round,state.pileCount,state.lastPlay.playerId,state.lastPlay.count].join(':');if(state.reveal)lastRevealKey=revealKey(state);if(state.begging)lastBegKey=[state.begging.id,state.begging.status].join(':');if(state.rodeo)lastRodeoKey=[state.rodeo.playerId,state.rodeo.startedAt].join(':');return;}
     if(state.gameId!==lastState.gameId){lastPlayKey='';lastRevealKey='';lastBegKey='';lastRodeoKey='';}
+    for(const player of state.players){
+      if(player.abilityUsed&&['peek','scout'].includes(player.ability?.id)&&lastState.players.some(o=>o.id===player.id&&!o.abilityUsed))trigger(player.id,'peek');
+    }
     const play=state.lastPlay;
     if(play){
       const key=[state.gameId,state.round,state.pileCount,play.playerId,play.count].join(':');
@@ -142,12 +146,17 @@
     }else if(!beg)lastBegKey='';
     if(state.reveal){
       const rev=state.reveal;
-      const key=[rev.playedById,rev.callerId,rev.loserId,rev.isLie?1:0,state.phase].join(':');
+      const key=revealKey(state);
       if(key!==lastRevealKey){lastRevealKey=key;trigger(rev.playedById,'react',{kind:rev.isLie?'caught':'cleared'});trigger(rev.callerId,'react',{kind:rev.isLie?'right':'wrong'});}
     }else lastRevealKey='';
     if(state.rodeo){
       const key=[state.rodeo.playerId,state.rodeo.startedAt].join(':');
-      if(key!==lastRodeoKey){lastRodeoKey=key;trigger(state.rodeo.playerId,'ride',{out:!!state.rodeo.out});}
+      if(key!==lastRodeoKey&&state.rodeo.revenged&&!lastState.rodeo?.revenged){
+        const callerId=state.reveal?.callerId,caller=actors.get(callerId);
+        if(caller?.player?.character==='vega'&&callerId!==state.rodeo.playerId&&state.reveal?.isLie===false)
+          trigger(callerId,'react',{kind:'wrong'});
+      }
+      if(key!==lastRodeoKey){lastRodeoKey=key;trigger(state.rodeo.playerId,'ride',{kind:state.reveal?.isLie?'caught':'wrong',out:!!state.rodeo.out});}
       if(state.rodeo.saved&&!lastState.rodeo?.saved)trigger(state.rodeo.playerId,'cheer',{kind:'saved'});
     }else lastRodeoKey='';
     if(state.phase==='finished'&&lastPhase!=='finished')trigger(state.winnerId,'cheer',{kind:'winner'});
@@ -187,11 +196,19 @@
         type=active.type;p=clamp((now-active.start)/active.duration);
         if(p>=1){r.animState.action=null;type='idle';p=1;}
       }
-      if(rig.native)window.AGRO_NATIVE_RIG.pose(rig.native,now,type,p);
+      if(rig.native) {
+        const target=actors.get(state.currentId||state.rodeo?.playerId);
+        let gaze=0;
+        if(target&&target!==r){
+          const a=r.group.position,b=target.group.position;
+          gaze=Math.sin(Math.atan2(b.x-a.x,b.z-a.z)-r.group.rotation.y)*(r.player.character==='gus'?-1:1);
+        }
+        window.AGRO_NATIVE_RIG.pose(rig.native,now,type,p,gaze,active?.params?.kind,window.Night?.talking?.(id));
+      }
       else {poseArm(rig.arms.left,now/1000,type,p,-1,active);poseArm(rig.arms.right,now/1000,type,p,1,active);}
       const cardCount=clamp(Number(r.player?.handCount)||0,0,3);
       rig.cards.cards.forEach((card,i)=>{card.visible=i<Math.ceil(cardCount);});
-      let z=rig.native&&['walter','jesse'].includes(r.player.character)?.53:.57,y=rig.native&&['walter','jesse'].includes(r.player.character)?1.39:1.53,rx=-.08,rz=Math.sin(now*.0012)*.018;
+      let z=rig.native&&['walter','jesse','red','vega'].includes(r.player.character)?.53:.57,y=rig.native&&['walter','jesse','red','vega'].includes(r.player.character)?1.39:1.53,rx=-.08,rz=Math.sin(now*.0012)*.018;
       if(type==='play'){const k=Math.sin(Math.PI*p);z+=.38*k; y-=.14*k;rx-=.85*k;rz+=.08*k;}
       if(type==='plea'){const k=Math.sin(Math.PI*p);z+=.06*k;y+=.13*k;rz+=.10*k;}
       if(type==='cheer'){const k=Math.sin(Math.PI*p);y+=.15*k;z+=.05*k;}

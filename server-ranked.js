@@ -27,7 +27,7 @@ module.exports = function attachRanked(io, ctx = {}) {
     'addBots', 'setSettings', 'kick', 'rematch', 'diceRematch', 'pokerRematch',
     ...(ctx.lockedEvents || [])
   ];
-  const CHARS = ['walter', 'saul', 'jesse', 'gus'];
+  const CHARS = ['walter', 'saul', 'jesse', 'gus', 'red', 'vega'];
   const catalog = require('./public/agro-catalog');
   // Resolve the provider when it is used, not when this module is attached.
   // server-accounts may finish wiring io.rankedProvider after other modules attach.

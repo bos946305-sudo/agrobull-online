@@ -39,7 +39,7 @@ async function play(s,indexes){return new Promise((r,j)=>s.timeout(5000).emit('p
  assert.equal(after.lastPlay.cards,null);assert.equal(after.pileCount,1);
  const ride=event(a,'gameState',d=>d.phase==='rodeo');
  other.emit('callBluff');
- const rd=await ride;assert(rd.reveal.cards.length===1);assert(rd.rodeo.playerId);assert.equal(rd.phase,'rodeo');
+ const rd=await ride;assert(rd.reveal.cards.length===1);assert.equal(rd.reveal.trigger,'manual');assert.equal(rd.rodeo.trigger,'manual');assert(rd.rodeo.playerId);assert.equal(rd.phase,'rodeo');
  assert.equal((await fetch(url+'/health')).status,200);
  console.log('LIVE ROOM OK: real HTTP + Socket.IO room, malformed input guard, readiness, private cards, guest premium restriction, illegal moves and bluff-to-rodeo.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{peers.forEach(p=>p.disconnect());child?.kill();});

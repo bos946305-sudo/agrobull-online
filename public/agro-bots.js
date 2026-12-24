@@ -17,7 +17,7 @@
   practiceButton.type = 'button';
   practiceButton.className = 'primary';
   practiceButton.id = 'botBtn';
-  practiceButton.textContent = '🤖 Играть против ботов';
+  practiceButton.textContent = 'Начать тренировку';
   practiceButton.style.cssText = 'width:100%;margin-top:10px;background:linear-gradient(180deg,#8a5be0,#4b2d9a);border-color:#c5a6ff';
   createButton.parentNode.insertAdjacentElement('afterend', practiceButton);
 
@@ -33,12 +33,25 @@
     '<button type="button" class="primary" id="addBotsButton">+ Добавить ботов</button>';
   playersRoot.insertAdjacentElement('afterend', botControls);
 
+  let practiceId=0;
+  function cancelPractice() {
+    practiceId++;
+    practicePending=practiceStarting=false;
+    practiceExpectedBots=0;
+    clearTimeout(practiceTimeout);
+    practiceButton.disabled=false;
+    practiceButton.textContent='Начать тренировку';
+  }
+  socket.on('disconnect',cancelPractice);
+  $('#leaveBtn')?.addEventListener('click',cancelPractice);
   practiceButton.addEventListener('click', () => {
     if (!socket.connected) return notify('Нет соединения с сервером');
     practicePending = true;
     practiceStarting = false;
     practiceExpectedBots = 0;
     clearTimeout(practiceTimeout);
+    practiceId++;
+    practiceTimeout=setTimeout(cancelPractice,18000);
     practiceButton.disabled = true;
     practiceButton.textContent = 'Подготавливаем матч…';
     socket.emit('createRoom', emitProfile());
@@ -46,8 +59,13 @@
 
   socket.on('joined', data => {
     if (!practicePending || !data || !data.roomCode) return;
+    const sid=practiceId;
+    const count=Number($('#nsSeats')?.value)||3;
+    const mode=$('#nsMode')?.value||'classic';
+    const diff=$('#nsDiff')?.value||'normal';
+    socket.emit('setSettings',{mode,maxPlayers:count+1,turnSec:mode==='sprint'?15:30});
     setTimeout(() => {
-      if (practicePending) socket.emit('addBots', { count: 3, diff: 'normal' });
+      if (sid===practiceId && practicePending) socket.emit('addBots', { count, diff });
     }, 180);
   });
 
@@ -56,12 +74,13 @@
       const count = Number(data && data.count) || 0;
       practiceExpectedBots = count;
       notify(count ? 'Подключаем ' + count + ' ботов…' : 'Подготавливаем ботов…');
+      clearTimeout(practiceTimeout);
       practiceTimeout = setTimeout(() => {
         if (!practicePending || practiceStarting) return;
         practicePending = false;
         practiceExpectedBots = 0;
         practiceButton.disabled = false;
-        practiceButton.textContent = '🤖 Играть против ботов';
+        practiceButton.textContent = 'Начать тренировку';
         notify('Не все боты подключились. Добавь их из лобби или попробуй ещё раз.');
       }, 18000);
     } else {
@@ -75,7 +94,7 @@
     practiceExpectedBots = 0;
     clearTimeout(practiceTimeout);
     practiceButton.disabled = false;
-    practiceButton.textContent = '🤖 Играть против ботов';
+    practiceButton.textContent = 'Начать тренировку';
     notify((data && data.message) || 'Не удалось добавить ботов');
   });
 
@@ -101,15 +120,18 @@
       practiceExpectedBots = 0;
       clearTimeout(practiceTimeout);
       practiceButton.textContent = 'Запускаем матч…';
-      setTimeout(() => socket.emit('startGame'), 550);
+      const sid=practiceId;
+      setTimeout(() => {if(practiceStarting && sid===practiceId)socket.emit('startGame');}, 550);
+      practiceTimeout=setTimeout(cancelPractice,8000);
     }
   });
 
   socket.on('gameState', state => {
     if (state && state.phase === 'playing') {
+      clearTimeout(practiceTimeout);
       practiceStarting = false;
       practiceButton.disabled = false;
-      practiceButton.textContent = '🤖 Играть против ботов';
+      practiceButton.textContent = 'Начать тренировку';
     }
   });
 
@@ -120,7 +142,7 @@
     practiceExpectedBots = 0;
     clearTimeout(practiceTimeout);
     practiceButton.disabled = false;
-    practiceButton.textContent = '🤖 Играть против ботов';
+    practiceButton.textContent = 'Начать тренировку';
   });
 
   $('#addBotsButton').addEventListener('click', () => {
@@ -136,7 +158,7 @@
     practiceExpectedBots = 0;
     clearTimeout(practiceTimeout);
     practiceButton.disabled = false;
-    practiceButton.textContent = '🤖 Играть против ботов';
+    practiceButton.textContent = 'Начать тренировку';
     botControls.style.display = 'none';
   });
 

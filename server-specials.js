@@ -40,7 +40,7 @@ module.exports = function attachSpecials(io, ctx = {}) {
   const modeOf = room => {
     if (room.ranked) return 'classic';
     const settings = typeof io.settingsOf === 'function' ? io.settingsOf(room.code) : null;
-    return settings && ['classic', 'double', 'chaos'].includes(settings.mode) ? settings.mode : 'classic';
+    return settings && ['classic', 'double', 'chaos', 'sprint'].includes(settings.mode) ? settings.mode : 'classic';
   };
 
   const emitFx = (room, type, data = {}) => {
@@ -57,7 +57,7 @@ module.exports = function attachSpecials(io, ctx = {}) {
   io.cardFx = {
     extendDeck(room, deck) {
       const mode = modeOf(room);
-      if (mode === 'classic') return;
+      if (mode === 'classic' || mode === 'sprint') return;
       const copies = mode === 'chaos' ? 2 : 1;
       for (const card of Object.values(SPECIAL)) {
         for (let i = 0; i < copies; i++) deck.push({ ...card });

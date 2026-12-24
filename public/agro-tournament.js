@@ -175,6 +175,18 @@
     }
     overlay.style.display = 'none';
   });
+  socket.on('tournamentRoomClosed', value => {
+    if (!value || typeof room === 'undefined' || typeof selfId === 'undefined' ||
+        room !== value.code || selfId !== value.playerId || typeof exitTable !== 'function') return;
+    // The room was already left on the server. Sending leaveRoom again could leave a newly joined table.
+    try {
+      const saved = JSON.parse(localStorage.getItem('agro_session_v1') || 'null');
+      if (saved?.code === value.code && saved.playerId === value.playerId) {
+        localStorage.removeItem('agro_session_v1');
+      }
+    } catch (_) { /* no usable saved session */ }
+    exitTable(false);
+  });
   socket.on('tournamentDone', value => {
     const result = value && value.champion
       ? '🏆 Турнир завершён! Победитель: ' + value.champion

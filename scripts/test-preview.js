@@ -8,7 +8,7 @@ const T0=require('../public/three.min.js');
 const C=require('../public/agro-catalog');
 const Canvas=process.env.AGRO_CANVAS_MODULE?require(process.env.AGRO_CANVAS_MODULE):null;
 const maxAtlas=Number(process.env.AGRO_TEST_ATLAS_SIZE)||Infinity;
-const chars=['walter','jesse','gus','saul'];
+const chars=['red','vega','walter','jesse','gus','saul'];
 const root=path.resolve(__dirname,'..');
 const baselineArg=process.argv.indexOf('--baseline');
 const baselineRoot=baselineArg>=0?path.resolve(process.argv[baselineArg+1]):null;
@@ -32,7 +32,7 @@ function fixture(project,weak,legacy=false){
    const mk=(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h});
    return {drawImage(){},createImageData:mk,getImageData(x,y,w,h){
     if(this.owner._pixels)return {data:this.owner._pixels};
-    const img=mk(w,h);for(let i=0;i<img.data.length;i+=4){img.data[i]=48;img.data[i+1]=58;img.data[i+2]=72;img.data[i+3]=255;}return img;
+    const img=mk(w,h);for(let i=0;i<img.data.length;i+=4){img.data[i]=72;img.data[i+1]=58;img.data[i+2]=72;img.data[i+3]=255;}return img;
    },putImageData(img){this.owner._pixels=new Uint8ClampedArray(img.data)},owner:this};
   }
  }
@@ -129,6 +129,8 @@ function fixture(project,weak,legacy=false){
  }
  function counters(){return {draws,reads,bytes,creates,disposals,contexts,losses,mainDraws};}
  async function load(){
+  // Prewarm every model for the exhaustive 72-look comparison, not a startup test.
+  for(const m of [cx.AGRO_GUS_CHARACTER,cx.AGRO_SAUL_CHARACTER,...Object.values(cx.AGRO_HUMAN_MODELS)])m.load?.();
   for(let i=0;i<1000&&!chars.every(ready);i++)await new Promise(r=>setTimeout(r,5));
   assert(chars.every(ready),warnings.join('\n'));
   run('agro-preview.js');advance(350);open();
@@ -158,7 +160,7 @@ async function rotation(f,legacy){
 (async()=>{
  const desktop=fixture(root,false);await desktop.load();
  const actual=await allLooks(desktop);
- assert.equal(Object.keys(actual).length,48);
+ assert.equal(Object.keys(actual).length,72);
  assert(desktop.stats().cacheSize<=8);
  const first=desktop.counters();desktop.select('saul','obsidian');desktop.select('saul','royal');
  assert.equal(desktop.counters().creates,first.creates,'recent actors must be reused');
@@ -189,6 +191,29 @@ async function rotation(f,legacy){
   const x=desktop.cx.AGRO_NATIVE_RIG.attach(a,c),y=desktop.cx.AGRO_NATIVE_RIG.attach(b,c);
   assert(x&&y&&x.meshes.length===y.meshes.length);
   assert.notEqual(x.skeleton,y.skeleton);
+  if(c==='red'||c==='vega'){
+    const animation=desktop.cx.AGRO_NATIVE_RIG;
+    const blinks=[],gaze=[],speech=[],breaths=[];
+    for(let frame=0;frame<260;frame++){
+      animation.pose(x,frame*17,'turn',.5,.5,'',true);
+      blinks.push(x.eyes.scale.y);
+      gaze.push(x.pupils.position.x);
+      speech.push(x.jaw.position.y);
+      breaths.push(x.arms[0].shoulder.position.y);
+    }
+    for(const values of [blinks,gaze,speech,breaths]){
+      assert(values.every(Number.isFinite));
+      assert(Math.max(...values)-Math.min(...values)>.002,c+' motion');
+    }
+    assert(Math.min(...blinks)<.16);
+    assert.notEqual(x.phase,y.phase);
+    assert.equal(y.eyes.scale.y,1);
+    for(const [prefix,bone] of [['Eyes_',10],['Pupils_',11],['Jaw_',12]]){
+      const part=x.meshes.find(o=>o.name.startsWith(prefix));
+      assert(part);
+      assert.equal(part.geometry.attributes.skinIndex.getX(0),bone);
+    }
+  }
   for(let i=0;i<x.meshes.length;i++){
    const g=x.meshes[i].geometry,w=g.attributes.skinWeight;
    assert.equal(g,y.meshes[i].geometry,'identical derived GLB skinning buffers must be reused');
@@ -201,15 +226,15 @@ async function rotation(f,legacy){
  assert.deepEqual(mobileLooks,actual,'mobile retains the exact same base geometry and texture variants');
  assert(mobile.stats().cacheSize<=4);assert.equal(mobile.counters().reads,0);
  assert.equal(mobile.counters().mainDraws,0);
- const report={imageDecode:Canvas?(Number.isFinite(maxAtlas)?'real decoded PNG/JPEG resized to max '+maxAtlas+'px for test; WebGL mocked':'real embedded PNG/JPEG via native Canvas; WebGL mocked'):'mock 8x8 texture image; WebGL mocked',looks:48,desktop:desktop.counters(),mobile:mobile.counters(),rotationNew,assetCache:desktop.cx.AGRO_ASSETS.getStats()};
+ const report={imageDecode:Canvas?(Number.isFinite(maxAtlas)?'real decoded PNG/JPEG resized to max '+maxAtlas+'px for test; WebGL mocked':'real embedded PNG/JPEG via native Canvas; WebGL mocked'):'mock 8x8 texture image; WebGL mocked',looks:72,desktop:desktop.counters(),mobile:mobile.counters(),rotationNew,assetCache:desktop.cx.AGRO_ASSETS.getStats()};
  if(baselineRoot){
   const old=fixture(baselineRoot,false,true);await old.load();
   const original=await allLooks(old);
-  assert.deepEqual(actual,original,'all 48 base/variant material colors, texture bytes and mesh counts must match original');
+  assert.deepEqual(actual,original,'all 72 base/variant material colors, texture bytes and mesh counts must match original');
   report.rotationOld=await rotation(old,true);
   report.baselineLooksEqual=true;
  }
  assert(!desktop.warnings.length,desktop.warnings.join('\n'));assert(!mobile.warnings.length,mobile.warnings.join('\n'));
- console.log('PREVIEW TESTS OK: 4 GLBs × 12 skins, bounded cache, no readback, coalesced drag, texture/geometry invariants, cleanup and restore.');
+ console.log('PREVIEW TESTS OK: 6 GLBs × 12 skins, bounded cache, no readback, coalesced drag, texture/geometry invariants, cleanup and restore.');
  console.log(JSON.stringify(report,null,2));
 })().catch(e=>{console.error(e);process.exitCode=1});

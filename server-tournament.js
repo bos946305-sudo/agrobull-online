@@ -17,16 +17,19 @@ module.exports = function attachTournament(io, ctx = {}) {
   const SIZES = [8, 16, 32];
   const TABLE_SIZE = 4;
   const START_IN = 5000;
+  const START_RETRY_MS = 1500;
+  const START_GRACE_MS = 10000;
+  const MAX_START_ATTEMPTS = 4;
   const RESULT_PAUSE = 8000;
   const OPEN_MS = 5 * 60 * 1000;
   const MIN_PLAYERS = 4;
   const MAX_OPEN = 3;
   const LOCKED_EVENTS = [
-    'startGame', 'diceStart', 'pokerStart',
+    'startGame', 'setReady', 'diceStart', 'pokerStart',
     'addBots', 'setSettings', 'kick', 'rematch',
     'diceRematch', 'pokerRematch'
   ];
-  const CHARACTERS = ['walter', 'saul', 'jesse', 'gus'];
+  const CHARACTERS = ['walter', 'saul', 'jesse', 'gus', 'red', 'vega'];
   const catalog=require('./public/agro-catalog');
   const tournaments = new Map();
   const rateLimits = new Map();
@@ -207,6 +210,11 @@ module.exports = function attachTournament(io, ctx = {}) {
 
     const room = createTournamentRoom(entries, tournament, roundIndex, tableIndex);
     table.code = room.code;
+    table.room = room;
+    table.accountBySeat = new Map(room.players.map(player => [player.id, player.accountId]));
+    table.startAt = Date.now() + START_IN;
+    table.startDeadline = table.startAt + START_GRACE_MS;
+    table.startAttempts = 0;
     table.status = 'play';
     io.to(room.code).emit('tournamentTable', {
       id: tournament.id,
@@ -217,16 +225,101 @@ module.exports = function attachTournament(io, ctx = {}) {
       final: tournament.rounds[roundIndex].length === 1
     });
 
-    setTimeout(() => {
-      if (rooms.get(room.code) !== room || room.game) return;
-      if (typeof io.startCardsRoom === 'function') {
-        const started = io.startCardsRoom(room);
-        if (started === false) {
-          table.lastAlive = room.players.filter(player => player.alive)
-            .map(player => player.accountId).filter(Boolean);
-        }
+  }
+
+  function tableInfo(tournament, table, message) {
+    for (const accountId of table.ids) {
+      for (const socket of socketsForAccount(accountId)) {
+        socket.emit('tournamentInfo', { id: tournament.id, message });
       }
-    }, START_IN);
+    }
+  }
+
+  function finishTable(tournament, table, winner = null, technical = false) {
+    table.status = 'done';
+    table.winner = table.ids.includes(winner) ? winner : null;
+    table.technical = technical;
+    if (technical) {
+      tableInfo(tournament, table, 'Стол не удалось запустить. Победа не присуждена.');
+    }
+    publish(tournament);
+  }
+
+  function closeTableRoom(table) {
+    const room = table.room;
+    if (!room || rooms.get(room.code) !== room) return;
+    // leaveCurrentRoom mutates room.players, so iterate a snapshot.
+    for (const player of [...room.players]) {
+      const socket = io.sockets.sockets.get(player.socketId);
+      if (socket?.data.roomCode !== room.code || socket.data.playerId !== player.id) continue;
+      socket.data.voice = false;
+      delete socket.data.voiceRequestId;
+      socket.emit('voiceForceLeave');
+      leaveCurrentRoom(socket);
+      socket.emit('tournamentRoomClosed', { code: room.code, playerId: player.id });
+    }
+    if (rooms.get(room.code) === room) rooms.delete(room.code);
+  }
+
+  function failStart(tournament, table) {
+    finishTable(tournament, table, null, true);
+    // Clear a partially initialized match before normal room teardown can award a result.
+    table.room.game = null;
+    closeTableRoom(table);
+  }
+
+  function updateTable(tournament, table, now) {
+    const room = table.room;
+    const game = room.game;
+    // A finished game's winner may leave before the tournament poll. Use the original seats,
+    // never an arbitrary still-present player, and still resolve a finished removed room.
+    if (game?.phase === 'finished') {
+      return finishTable(tournament, table, table.accountBySeat.get(game.winnerId));
+    }
+    if (rooms.get(table.code) !== room) return finishTable(tournament, table);
+
+    table.lastAlive = room.players.filter(player => player.alive && player.accountId)
+      .map(player => player.accountId);
+    if (game?.phase) return;
+    // A partial game object cannot safely be restarted by startCardsRoom.
+    if (game) return failStart(tournament, table);
+    if (now < table.startAt) return;
+
+    const present = room.players.filter(player => {
+      const socket = io.sockets.sockets.get(player.socketId);
+      return player.connected && socket?.connected && socket.data.roomCode === room.code &&
+        socket.data.playerId === player.id && table.accountBySeat.has(player.id);
+    });
+    if (present.length < 2) {
+      if (now < table.startDeadline) return;
+      const winner = present[0]?.accountId;
+      table.lastAlive = winner ? [winner] : [];
+      if (winner) {
+        tableInfo(tournament, table, 'Остался один игрок — ему засчитана победа в раунде.');
+      }
+      finishTable(tournament, table, winner);
+      return closeTableRoom(table);
+    }
+    if (now >= table.startDeadline || typeof io.startCardsRoom !== 'function') {
+      return failStart(tournament, table);
+    }
+
+    table.startAttempts += 1;
+    try {
+      io.startCardsRoom(room);
+    } catch (err) {
+      console.error('[tournament] card start failed:', err?.message || err);
+    }
+    // Only an initialized game counts as a start; a false/undefined return or exception
+    // with no new game may be transient. Once initialized, never call start again.
+    if (room.game?.phase) return;
+    if (room.game || table.startAttempts >= MAX_START_ATTEMPTS) {
+      return failStart(tournament, table);
+    }
+    table.startAt = now + START_RETRY_MS;
+    if (table.startAttempts === 1) {
+      tableInfo(tournament, table, 'Стол ещё не готов. Пробуем запустить его снова.');
+    }
   }
 
   function finishTournament(tournament, championId) {
@@ -411,27 +504,7 @@ module.exports = function attachTournament(io, ctx = {}) {
       if (!round) continue;
 
       for (const table of round) {
-        if (table.status !== 'play') continue;
-        const room = rooms.get(table.code);
-        if (room) {
-          table.lastAlive = room.players
-            .filter(player => player.alive && player.accountId)
-            .map(player => player.accountId);
-        }
-
-        // Also resolve a table if everyone disconnected before the game initialized.
-        const gameFinished = room && room.game && room.game.phase === 'finished';
-        const abandoned = !room || (!room.game && room.players.length < 2);
-        if (gameFinished || abandoned) {
-          table.status = 'done';
-          const winner = gameFinished && room.players.find(
-            player => player.id === room.game.winnerId
-          );
-          table.winner = (winner && winner.accountId) ||
-            (table.lastAlive.length ? table.lastAlive[0] : null) ||
-            (table.ids.length === 1 ? table.ids[0] : null);
-          publish(tournament);
-        }
+        if (table.status === 'play') updateTable(tournament, table, now);
       }
 
       if (round.every(table => table.status === 'done')) {
@@ -441,16 +514,13 @@ module.exports = function attachTournament(io, ctx = {}) {
         } else if (now >= tournament.nextAt) {
           tournament.nextAt = null;
           round.forEach(table => {
-            const room = rooms.get(table.code);
-            if (room) {
-              room.players.forEach(player => {
-                const playerSocket = io.sockets.sockets.get(player.socketId);
-                if (playerSocket) leaveCurrentRoom(playerSocket);
-              });
-              rooms.delete(table.code);
-            }
+            closeTableRoom(table);
+            // Retain only bracket state during the result display, not dead room objects.
+            delete table.room;
+            delete table.accountBySeat;
           });
-          startRound(tournament, round.map(table => table.winner).filter(Boolean));
+          if (round.some(table => table.technical)) finishTournament(tournament, null);
+          else startRound(tournament, round.map(table => table.winner).filter(Boolean));
         }
       }
     }

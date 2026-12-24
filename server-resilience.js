@@ -105,6 +105,7 @@ module.exports = function attachResilience(io, ctx = {}) {
       player.socketId = socket.id;
       player.connected = true;
       delete player.dcAt;
+      delete player.disconnectTicket;
       player._sock = socket;
       socket.data.roomCode = room.code;
       socket.data.playerId = player.id;
@@ -159,6 +160,7 @@ module.exports = function attachResilience(io, ctx = {}) {
     if (!activePoker && !activeDice) return false;
     player.connected = false;
     player.dcAt = Date.now();
+    const ticket = player.disconnectTicket = {};
     player._sock = socket;
     if (activeDice && typeof io.diceSend === 'function') {
       io.diceSend(room);
@@ -167,7 +169,7 @@ module.exports = function attachResilience(io, ctx = {}) {
       sendLobby(room);
     }
     setTimeout(() => {
-      if (player.connected || rooms.get(room.code) !== room || !room.players.includes(player)) return;
+      if (player.disconnectTicket !== ticket || player.connected || rooms.get(room.code) !== room || !room.players.includes(player)) return;
       penalize(player.deviceId || socket.data.deviceId);
       leaveCurrentRoom({ data: { roomCode: room.code, playerId: player.id }, leave() {} });
     }, GRACE_MS);

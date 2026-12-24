@@ -27,7 +27,8 @@
     perfStyle.textContent =
       'html.agro-perf-lite #grade,html.agro-perf-lite #filmgrain,html.agro-perf-lite #vignette{display:none!important}' +
       'html.agro-perf-lite .overlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}' +
-      'html.agro-perf-lite .glow{filter:none!important;box-shadow:none!important}';
+      'html.agro-perf-lite .glow{filter:none!important;box-shadow:none!important}' +
+      'body:not(.agro-game-active) #agroPerfHud,html.agro-3d-unavailable #agroPerfHud{display:none}';
     document.head.appendChild(perfStyle);
   }
   const weakDevice = !!window.__agroLowPowerDevice;
@@ -49,8 +50,33 @@
   let shadowCounter = 0;
   let hudFrames = 0;
   let lastHudAt = performance.now();
+  const hudIntervals = [];
+  let lastHudMatch = null;
   let collected = false;
   const additiveObjects = [];
+  const scenery = [], lanterns = [], matte = new WeakMap();
+  let pendingScale = false;
+  let pendingViewport = false;
+  let forceViewport = false;
+  function matteMaterial(m){
+    if(!matte.has(m)){
+      const l=new THREE.MeshLambertMaterial({
+        color:m.color,map:m.map,emissive:m.emissive,emissiveMap:m.emissiveMap,
+        emissiveIntensity:m.emissiveIntensity,side:m.side,vertexColors:m.vertexColors,
+        fog:m.fog,transparent:m.transparent,opacity:m.opacity,depthWrite:m.depthWrite,
+        alphaTest:m.alphaTest
+      });
+      l.name=m.name;matte.set(m,l);
+    }
+    return matte.get(m);
+  }
+  // Collect only the fixed saloon. Player, suit, preview, felt and rider materials stay intact.
+  function sceneryQuality(){
+    const eco=preferences.battery||preferences.quality==='low';
+    for(const {node,original} of scenery)node.material=eco?matteMaterial(original):original;
+    // Keep the warm/cool fill pair. The main key, hemisphere and ambient are always present.
+    lanterns.forEach(({node,visible},index)=>{node.visible=visible&&(!eco||index<2);});
+  }
 
   const nativeSetPixelRatio = renderer.setPixelRatio.bind(renderer);
   const nativeSetSize=renderer.setSize.bind(renderer);
@@ -72,18 +98,35 @@
     const changedRatio=Math.abs(next-lastPixelRatio)>.00001;
     const changedSize=width!==lastWidth||height!==lastHeight;
     if (!force && !changedRatio && !changedSize) return;
-    lastPixelRatio = next;lastWidth=width;lastHeight=height;
     // Set dimensions and DPR in one allocation. CSS sizes are owned by #scene.
     if(nativeSetDrawingBufferSize)nativeSetDrawingBufferSize(width,height,next);
     else{
       if(changedRatio||force)nativeSetPixelRatio(next);
       if(changedSize)nativeSetSize(width,height,false);
     }
+    lastPixelRatio = next;lastWidth=width;lastHeight=height;
   }
 
-  // Any later resize/settings call is clamped by the adaptive quality controller.
+  function queueViewport(force = false) {
+    pendingViewport = true;
+    forceViewport ||= force;
+  }
+
+  function prepareDraw() {
+    if (!pendingViewport && !pendingScale) return;
+    const updateTier = pendingScale;
+    const force = forceViewport;
+    // Clear only after a successful resize, so a renderer/context error can retry.
+    applyPixelRatio(force);
+    pendingViewport = false;
+    forceViewport = false;
+    pendingScale = false;
+    if (updateTier) applyTier();
+  }
+
+  // Requests never clear the existing canvas while a frame is throttled or hidden.
   renderer.setPixelRatio = function setAdaptivePixelRatio() {
-    applyPixelRatio();
+    queueViewport();
     return renderer;
   };
 
@@ -91,7 +134,12 @@
     if (collected || typeof scene === 'undefined' || !scene || typeof scene.traverse !== 'function') return;
     collected = true;
     scene.traverse(object => {
+      if (object?.isPointLight)lanterns.push({node:object,visible:object.visible});
       if (!object || !object.material) return;
+      const m=object.material;
+      if(object.isMesh && object.parent===scene && !object.isSkinnedMesh &&
+          m.isMeshStandardMaterial && !m.transparent && !m.emissiveMap &&
+          m!==window.__nightFelt && m.emissive.getHex()===0)scenery.push({node:object,original:m});
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       const additive = materials.some(material => material && material.blending === THREE.AdditiveBlending);
       if (additive) {
@@ -136,8 +184,7 @@
       lastQualityChange = now;
       samples = 0;
       frameAverage = target;
-      applyPixelRatio();
-      applyTier();
+      pendingScale = true;
       return;
     }
 
@@ -146,13 +193,40 @@
       lastQualityChange = now;
       samples = 0;
       frameAverage = target;
-      applyPixelRatio();
-      applyTier();
+      pendingScale = true;
     }
+  }
+
+  function getBufferDimensions() {
+    const gl=renderer.getContext?.();
+    const w=gl?.drawingBufferWidth??renderer.domElement?.width;
+    const h=gl?.drawingBufferHeight??renderer.domElement?.height;
+    return [w??Math.floor(lastWidth*lastPixelRatio),h??Math.floor(lastHeight*lastPixelRatio)];
+  }
+
+  function motionReport(){
+    if(!hudIntervals.length)return {samples:0,p95Ms:null,longFrames:0};
+    const sorted=hudIntervals.slice().sort((a,b)=>a-b);
+    return {samples:sorted.length,p95Ms:Number(sorted[Math.ceil(sorted.length*.95)-1].toFixed(1)),
+      longFrames:sorted.filter(ms=>ms>50).length};
+  }
+
+  function clearHud(now) {
+    hudIntervals.length=0;
+    hudFrames=0;
+    lastHudAt=now;
+    if(hud)hud.textContent='Измерение кадров…';
   }
 
   function recordRenderedFrame(startedAt, cpuMs) {
     const now = startedAt;
+    const matchId=typeof gameState==='undefined'?null:(gameState?.gameId??null);
+    if(hud&&matchId!==lastHudMatch){
+      lastHudMatch=matchId;
+      clearHud(now);
+      lastFrameAt=0;
+    }
+    window.Night?.frame?.(startedAt);
     if (!lastFrameAt) {
       lastFrameAt = now;
       frameAverage = targetFrameMs();
@@ -161,21 +235,29 @@
       return;
     }
 
-    const delta = Math.min(1000,now - lastFrameAt);
+    const rawDelta = now - lastFrameAt;
+    const delta = Math.min(1000,rawDelta);
     lastFrameAt = now;
     frameAverage += (delta - frameAverage) * 0.08;
     cpuAverage += (cpuMs - cpuAverage) * 0.08;
     samples++;
-    hudFrames++;
     evaluate(now);
 
+    if(hud){
+      hudFrames++;
+      if(hudIntervals.length>=120)hudIntervals.shift();
+      hudIntervals.push(rawDelta);
+    }
     if (hud && now - lastHudAt >= 1000) {
       const info = renderer.info && renderer.info.render ? renderer.info.render : {};
       const fps = Math.round(hudFrames * 1000 / Math.max(1, now - lastHudAt));
+      const [width,height]=getBufferDimensions();
+      const report=motionReport();
       hud.textContent = fps + ' FPS · качество ' + scale.toFixed(2) +
-        ' · DPR ×' + lastPixelRatio.toFixed(2) + ' · '+Math.floor(lastWidth*lastPixelRatio)+'×'+Math.floor(lastHeight*lastPixelRatio) +
+        ' · DPR ×' + lastPixelRatio.toFixed(2) + ' · '+width+'×'+height +
         '\nвызовов ' + (info.calls || 0) + ' · треугольников ' +
-        (Math.round((info.triangles || 0) / 1000)) + 'k';
+        (Math.round((info.triangles || 0) / 1000)) + 'k' +
+        '\np95 ' + report.p95Ms + ' мс · >50 мс ' + report.longFrames + '/' + report.samples;
       hudFrames = 0;
       lastHudAt = now;
     }
@@ -184,6 +266,9 @@
   // The main app and agro-extra.js have already wrapped render. We measure only real draws,
   // not calls skipped by the user's 30/60 FPS limiter.
   renderer.render = function adaptiveRender(sceneArg, cameraArg) {
+    // Changing canvas.width/height clears the back buffer. Reallocate before the
+    // next draw, never after a completed frame or on a frame rejected by the gate.
+    prepareDraw();
     const shadowMap = renderer.shadowMap;
     if (shadowMap && shadowMap.enabled && shadowMap.autoUpdate === false) {
       const interval = tier === 3 ? 2 : tier === 2 ? 4 : 8;
@@ -207,6 +292,7 @@
     ? document.createElement('div') : null;
   if (hud) {
     hud.id = 'agroPerfHud';
+    hud.textContent='Измерение кадров…';
     hud.style.cssText = 'position:fixed;right:8px;bottom:28px;z-index:120;padding:5px 8px;border:1px solid #5f9d78;border-radius:8px;background:#06130ddd;color:#baf3ca;font:700 10px/1.4 monospace;white-space:pre;pointer-events:none';
     document.body.appendChild(hud);
   }
@@ -222,11 +308,12 @@
       preferences.fps = Number(next.fps);
     }
     if(previous!==JSON.stringify(preferences)){
+      sceneryQuality();
       scale=weakDevice?.98:1;
       lastFrameAt=0;samples=0;frameAverage=targetFrameMs();lastQualityChange=performance.now();
       applyTier(true);
     }
-    applyPixelRatio();
+    queueViewport();
   }
 
   function setQuality(name) {
@@ -238,18 +325,19 @@
     samples = 0;
     frameAverage = targetFrameMs();
     lastQualityChange = performance.now();
-    applyPixelRatio(true);
+    queueViewport();
     applyTier(true);
   }
 
   function recoverContext(){
     scale=Math.max(G.scaleFloor(weakDevice),Math.min(scale,.70));
     samples=0;lastFrameAt=0;frameAverage=targetFrameMs();lastQualityChange=performance.now();
-    applyPixelRatio(true);applyTier(true);
+    queueViewport(true);applyTier(true);
   }
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
+      clearHud(performance.now());
       lastFrameAt = 0;
       samples = 0;
       frameAverage = targetFrameMs();
@@ -257,12 +345,14 @@
   });
 
   collectSceneEffects();
+  sceneryQuality();
   applyPixelRatio(true);
   applyTier(true);
 
   window.AgroPerf = {
     setPreferences,
-    resize:()=>applyPixelRatio(),
+    resize:()=>queueViewport(),
+    prepareDraw,
     setQuality,
     resetAdaptiveQuality,
     recoverContext,
@@ -272,7 +362,9 @@
       fpsLimit: G.policy(preferences,weakDevice).fps,
       adaptiveScale: Number(scale.toFixed(3)),
       pixelRatio: lastPixelRatio,
-      drawingBuffer:[Math.floor(lastWidth*lastPixelRatio),Math.floor(lastHeight*lastPixelRatio)],
+      drawingBuffer:getBufferDimensions(),
+      frameTiming:motionReport(),
+      roomMaterials:scenery.length, pointLights:lanterns.filter(l=>l.node.visible).length,
       tier
     })
   };

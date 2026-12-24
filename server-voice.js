@@ -50,14 +50,18 @@ module.exports = function attachVoice(io, ctx = {}) {
         .filter(item => item.socket && item.socket.data.voice === true);
     }
 
-    function leave() {
-      if (socket.data.voice !== true) return;
+    const requestIdFrom = data => Number.isSafeInteger(data?.requestId) && data.requestId > 0 ? data.requestId : null;
+
+    function leave(expected = null) {
+      if (socket.data.voice !== true || (expected != null && socket.data.voiceRequestId !== expected)) return;
       socket.data.voice = false;
+      const requestId = socket.data.voiceRequestId ?? null;
+      delete socket.data.voiceRequestId;
       const context = current();
       if (context) {
         peers(context).forEach(item => item.socket.emit('voicePeerLeft', { id: context.player.id }));
       }
-      socket.emit('voiceForceLeave');
+      socket.emit('voiceForceLeave', { requestId });
     }
 
     // A room exit must also remove this socket from voice before room membership changes.
@@ -66,16 +70,22 @@ module.exports = function attachVoice(io, ctx = {}) {
       next();
     });
 
-    socket.on('voiceJoin', () => {
+    socket.on('voiceJoin', data => {
+      const requestId = requestIdFrom(data);
       const context = current();
-      if (!context) return;
+      if (!context) {
+        socket.emit('voiceError', { requestId, message: 'Сначала войди в комнату.' });
+        return;
+      }
       if (!getAccountId(socket)) {
-        socket.emit('voiceError', { message: 'Голосовой чат доступен только игрокам с аккаунтом.' });
+        socket.emit('voiceError', { requestId, message: 'Голосовой чат доступен только игрокам с аккаунтом.' });
         return;
       }
       socket.data.voice = true;
+      socket.data.voiceRequestId = requestId;
       const activePeers = peers(context);
       socket.emit('voiceConfig', {
+        requestId,
         self: context.player.id,
         iceServers: iceServers(context.player.id),
         peers: activePeers.map(item => item.player.id)
@@ -83,8 +93,8 @@ module.exports = function attachVoice(io, ctx = {}) {
       activePeers.forEach(item => item.socket.emit('voicePeerJoined', { id: context.player.id }));
     });
 
-    socket.on('voiceLeave', leave);
-    socket.on('disconnect', leave);
+    socket.on('voiceLeave', data => leave(requestIdFrom(data)));
+    socket.on('disconnect', () => leave());
 
     socket.on('voiceMute', data => {
       const context = current();
@@ -99,6 +109,7 @@ module.exports = function attachVoice(io, ctx = {}) {
       const context = current();
       if (!context || socket.data.voice !== true || !data || typeof data !== 'object') return;
 
+      const senderVoiceRequest = socket.data.voiceRequestId;
       const now = Date.now();
       signalTimes = signalTimes.filter(time => now - time < 10000);
       if (signalTimes.length >= 200) return;
@@ -117,6 +128,7 @@ module.exports = function attachVoice(io, ctx = {}) {
       const targetPlayer = context.room.players.find(player => String(player.id) === targetId);
       const targetSocket = socketFor(targetPlayer);
       if (!targetSocket || targetSocket.data.voice !== true || targetSocket === socket) return;
+      const targetVoiceRequest = targetSocket.data.voiceRequestId;
 
       if (typeof io.isBlocked === 'function') {
         const fromAccount = getAccountId(socket);
@@ -133,7 +145,8 @@ module.exports = function attachVoice(io, ctx = {}) {
 
       // Re-check room membership after the asynchronous block lookup.
       const latest = current();
-      if (!latest || latest.room !== context.room || targetSocket.data.voice !== true) return;
+      if (!latest || latest.room !== context.room || socket.data.voice !== true || targetSocket.data.voice !== true ||
+          socket.data.voiceRequestId !== senderVoiceRequest || targetSocket.data.voiceRequestId !== targetVoiceRequest) return;
       const stillTarget = latest.room.players.find(player => String(player.id) === targetId);
       if (!stillTarget || socketFor(stillTarget) !== targetSocket) return;
 

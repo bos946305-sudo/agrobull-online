@@ -9,13 +9,15 @@
  function verdict(state){
   if(state?.phase!=='rodeo'||!state.rodeo)return null;
   const r=state.rodeo,v=state.reveal||{};
-  const target=find(state,r.playerId)?.name||v.loserName||'Игрок';
+  const target=find(state,r.playerId)?.name||(v.loserId===r.playerId?v.loserName:null)||'Игрок';
   const caller=find(state,v.callerId||r.callerId)?.name||v.callerName||'Игрок';
   const played=find(state,v.playedById||r.playedById)?.name||v.playedByName||'Игрок';
   const lie=typeof v.isLie==='boolean'?v.isLie:r.isLie;
-  const title=r.saved?'СПАСЕНИЕ':r.revenged?'РЕВАНШ':lie===true?'БЛЕФ РАСКРЫТ':lie===false?'ОШИБОЧНАЯ ПРОВЕРКА':'РОДЕО';
-  const why=r.saved?target+' избежал выбывания.':r.revenged?'Штраф перенесён на '+target+'.':lie===true?played+' блефовал. '+caller+' раскрыл блеф.':lie===false?caller+' не угадал: '+played+' сыграл честно.':'';
-  return {title,why,target,line:r.saved?target+' спасён':target+' — на быка!',level:r.level+'/'+r.threshold,
+  const auto=v.trigger==='last-card'||r.trigger==='last-card';
+  const title=r.saved?'СПАСЕНИЕ':r.revenged?'РЕВАНШ':lie===true?'БЛЕФ РАСКРЫТ':lie===false?(auto?'ЧЕСТНЫЙ ХОД':'ОШИБОЧНАЯ ПРОВЕРКА'):'РОДЕО';
+  const why=auto&&typeof lie==='boolean'?'Автопроверка последней карты: '+played+(lie?' — блеф.':' — честный ход.'):lie===true?'Блеф: '+played+'. Проверка верна: '+caller+'.':lie===false?'Ошибка проверки: '+caller+'. Честный ход: '+played+'.':'';
+  const outcome=r.saved?'Спасение: '+target:'На быка: '+target;
+  return {title,why,target,line:outcome,level:r.level+'/'+r.threshold,
    cards:(v.cards||[]).map(c=>({icon:c.icon||'🃏',name:c.name||'Карта',matches:c.matchesTable})),
    key:[state.gameId,state.round,r.startedAt,r.playerId,!!r.saved,!!r.revenged].join('|')};
  }

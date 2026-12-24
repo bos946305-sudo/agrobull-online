@@ -34,9 +34,10 @@ module.exports = function attach(io, ctx = {}) {
 
     socket.on('setSettings', (d = {}) => {
       const r = roomFor(socket); if (!r || r.game || (r.dice && r.dice.phase !== 'finished') || (r.poker && r.poker.phase !== 'finished') || socket.data.playerId !== r.hostId) return;
+      if (r.quickMode || r.ranked || r.tournament) return;
       const lo = clamp(d.fallMin, 1, 5, 2), hi = clamp(d.fallMax, lo, 6, 5);
       const current = SET.get(r.code) || def();
-      const mode = ['classic', 'double', 'chaos'].includes(d.mode) ? d.mode : current.mode;
+      const mode = ['classic', 'double', 'chaos', 'sprint'].includes(d.mode) ? d.mode : current.mode;
       const s = { maxPlayers: clamp(d.maxPlayers, Math.max(2, r.players.length), MAXP, MAXP), turnSec: [15, 30, 60].includes(+d.turnSec) ? +d.turnSec : 30, abilities: d.abilities !== false, fallMin: lo, fallMax: hi, mode };
       SET.set(r.code, s); io.to(r.code).emit('settings', s); io.to(r.code).emit('lobby', lobby(r));
     });

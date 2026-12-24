@@ -1,10 +1,10 @@
 /* Original AGROBULL textured GLB models. The lightweight procedural models are network fallbacks. */
 (()=>{
  'use strict';
- const entries={walter:'Walter.glb',jesse:'Jesse.glb'};
+ const entries={walter:'Walter.glb',jesse:'Jesse.glb',red:'red.glb',vega:'vega.glb'};
  const apis=window.AGRO_HUMAN_MODELS={};
  for(const [id,file] of Object.entries(entries)){
-  let template=null;
+  let template=null,loading=false;
   const api=apis[id]={ready:false,error:null,create(skin='classic'){
    if(!template)return null;
    const actor=template.clone(true);
@@ -13,6 +13,8 @@
    return actor;
   }};
   async function load(){
+   if(loading||template||api.error)return;
+   loading=true;
    try{
     template=await window.AGRO_LOAD_GLB('/models/'+file+'?v=20261221-live');
     // The existing cloth swatches already contain a fine weave. Reuse those
@@ -24,8 +26,9 @@
       o.material.needsUpdate=true;
     });
     api.ready=true;window.__agroRefreshActors?.();
-   }catch(e){api.error=e.message;console.warn('AGROBULL model fallback:',id,e);}
+   }catch(e){api.error=e.message;console.warn('AGROBULL model fallback:',id,e);window.__agroRefreshActors?.();}
+   finally{loading=false;}
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
+  api.load=load;
  }
 })();

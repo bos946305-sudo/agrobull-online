@@ -8,6 +8,8 @@ const { io: ioc } = require('socket.io-client');
 const PokerCore = require('./poker-core');
 
 const BOTS = [
+  { n: 'Бот Следопыт', ch: 'red', skin: 'ember', bluff: 0.55, sus: 0.42, wild: 0 },
+  { n: 'Бот Сова', ch: 'vega', skin: 'emerald', bluff: 0.29, sus: 0.73, wild: 0 },
   { n: 'Бот Агрессор', ch: 'gus', skin: 'copper', bluff: 0.70, sus: 0.80, wild: 0 },
   { n: 'Бот Хитрец', ch: 'saul', skin: 'lawyer', bluff: 0.50, sus: 0.55, wild: 0 },
   { n: 'Бот Осторожный', ch: 'walter', skin: 'classic', bluff: 0.20, sus: 0.35, wild: 0 },

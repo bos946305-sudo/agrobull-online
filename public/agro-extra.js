@@ -377,6 +377,7 @@
   let tableImpactUntil = 0;
   let tableImpactStrength = 0;
   function tableGesture(action) {
+    window.Night?.effect?.("tap");
     const strong = action === 'slam';
     tableImpactStrength = strong ? 1 : .55;
     tableImpactUntil = performance.now() + (strong ? 430 : 280);

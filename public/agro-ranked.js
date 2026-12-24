@@ -173,6 +173,7 @@
   if (config.button !== false) {
     const button = document.createElement('button');
     button.className = 'primary';
+    button.id='nsRank';
     button.textContent = '🏆 Рейтинговая игра';
     button.style.cssText = 'width:100%;margin-top:10px;background:linear-gradient(180deg,#ffd36a,#c28a3c 55%,#86571f);border-color:#fff0c0';
     const anchor = document.querySelector('#createBtn');

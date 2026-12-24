@@ -52,7 +52,7 @@
     }
 
     const canLook = !!(state.lastPlay && state.lastPlay.playerId !== me.id && !state.reveal);
-    const disabled = ability.left <= 0 || ability.blocked ||
+    const disabled = state.begging?.status === "pending" || state.abilitiesEnabled===false || ability.left <= 0 || ability.blocked ||
       (ability.id === 'seat' && state.currentId !== me.id) ||
       (ability.id === 'look' && !canLook);
 

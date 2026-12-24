@@ -33,16 +33,24 @@
   if(mode==='lowered')$('hand')?.setAttribute('inert','');else $('hand')?.removeAttribute('inert');
  }
  function voiceLabel(){voice.textContent=voiceOn?'🔊 Реплики':'🔇 Реплики';voice.setAttribute('aria-pressed',String(voiceOn));}
- inspect.onclick=()=>setMode(M.nextHand(mode,'inspect'));lower.onclick=()=>setMode(M.nextHand(mode,'lower'));
- voice.onclick=()=>{unlocked=true;voiceOn=!voiceOn;voiceLabel();try{localStorage.setItem('agro_local_dialogue',voiceOn?'1':'0');}catch(_){}};
+ function changeMode(action){
+  setMode(M.nextHand(mode,action));
+  // Only explicit input refreshes the action controls; state-driven reset is
+  // called inside renderGameState when a new hand arrives.
+  if(typeof renderGameState==='function'&&gameState?.phase==='playing')renderGameState(gameState);
+ }
+ inspect.onclick=()=>changeMode('inspect');lower.onclick=()=>changeMode('lower');
+ voice.onclick=()=>{unlocked=true;voiceOn=!voiceOn;voiceLabel();window.Night?.speech?.(voiceOn);try{localStorage.setItem('agro_local_dialogue',voiceOn?'1':'0');}catch(_){}};
+ window.syncNightVoice=value=>{voiceOn=value;voiceLabel();};
  voiceLabel();setMode('table');
  document.addEventListener('pointerdown',()=>{unlocked=true;},{once:true,passive:true});
  document.addEventListener('keydown',e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target?.tagName||'')||e.target?.isContentEditable||!document.body.classList.contains('agro-game-active')||gameState?.phase!=='playing'||[...document.querySelectorAll('.overlay')].some(o=>getComputedStyle(o).display!=='none'&&getComputedStyle(o).visibility!=='hidden'))return;
-  if(e.code==='KeyH'||e.code==='KeyC'){setMode(M.nextHand(mode,e.code==='KeyH'?'inspect':'lower'));e.preventDefault();}
+  if(document.querySelector('dialog[open]')||e.repeat||e.ctrlKey||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target?.tagName||'')||e.target?.isContentEditable||!document.body.classList.contains('agro-game-active')||gameState?.phase!=='playing'||[...document.querySelectorAll('.overlay')].some(o=>getComputedStyle(o).display!=='none'&&getComputedStyle(o).visibility!=='hidden'))return;
+  if(e.code==='KeyH'||e.code==='KeyC'){changeMode(e.code==='KeyH'?'inspect':'lower');e.preventDefault();}
  });
  window.AGRO_HAND={mode:()=>mode,reset:()=>setMode('table')};
  function speak(character,index,key){
+  if(window.Night)return;
   if(key===lastVoice)return;lastVoice=key;
   if(!voiceOn||!unlocked||document.hidden||!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function')return;
   const engine=window.speechSynthesis;if(engine.speaking||engine.pending)return;
@@ -79,7 +87,7 @@
   if(v){
    deck.hidden=true;status.hidden=true;
    if(v.key!==priorKey){
-    priorKey=v.key;title.textContent=v.title;rider.textContent='🐂 '+v.line+' · '+v.level;reason.textContent=v.why;
+    priorKey=v.key;title.textContent=v.title;rider.textContent=(state.rodeo.saved?'':'🐂 ')+v.line+(state.rodeo.saved?'':' · '+v.level);reason.textContent=v.why;
     cards.replaceChildren();
     for(const c of v.cards){const span=document.createElement('span');span.textContent=c.icon+(c.matches===true?' ✓':c.matches===false?' ✕':'');span.title=c.name;span.className=c.matches===false?'bad':'';cards.append(span);}
     speak(state.players?.find(p=>p.id===state.rodeo.playerId)?.character,1,'ride|'+v.key);

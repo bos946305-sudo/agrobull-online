@@ -1,0 +1,202 @@
+@font-face{font-family:Rye;font-weight:400;font-display:swap;src:url(/fonts/rye-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Golos;font-weight:500;font-display:swap;src:url(/fonts/golos-text-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Golos;font-weight:500;font-display:swap;src:url(/fonts/golos-text-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0400-052F,U+2116}
+@font-face{font-family:Golos;font-weight:700;font-display:swap;src:url(/fonts/golos-text-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Golos;font-weight:700;font-display:swap;src:url(/fonts/golos-text-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-052F,U+2116}
+@font-face{font-family:Oswald;font-weight:700;font-display:swap;src:url(/fonts/oswald-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Oswald;font-weight:700;font-display:swap;src:url(/fonts/oswald-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0400-052F,U+2116}
+:root{--nsGold:#ffad54;--nsCream:#fff0d9;--nsEdge:#f2c4944d;--nsNight:#0b151b;--nsFont:Golos,Arial,sans-serif}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8fede8!important;outline-offset:3px}
+body[data-view="homeView"] :is(#centerinfo,#bottom,#leftpanel,#cameraReset,#agroSocialToggle,#netP,.brand,#agro3dInitError),
+body[data-view="homeView"] #topbar .brand,body:not(.agro-game-active) #nsSubtitle{display:none!important}
+body[data-view="homeView"] #topbar{background:none!important;justify-content:flex-end!important;padding:max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 0 12px!important;box-shadow:none!important}
+body[data-view="homeView"] #topbar :is(.iconbtn,.pill){background:#09151bc9!important;border:1px solid #ffd6a53d!important;color:var(--nsCream)!important;box-shadow:none!important;display:inline-flex;align-items:center;justify-content:center}
+body #mainOverlay.overlay{background:linear-gradient(90deg,#060d13d9 0%,#060d134f 63%,#050e1644),url(/night.webp) center/cover no-repeat #0b151b!important;backdrop-filter:none!important}
+body[data-view="homeView"] #mainOverlay.overlay{background:linear-gradient(90deg,#050c13a3 0%,#050a0f30 47%,#0411191a),linear-gradient(0deg,#03090fc9,transparent 40%),url(/night.webp) center/cover no-repeat #081018!important;
+ padding:max(65px,calc(env(safe-area-inset-top) + 54px)) max(24px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))!important;overflow:auto!important;align-items:flex-start!important}
+body #mainOverlay #homeView.modal{margin:auto!important;width:min(1160px,93vw)!important;max-width:100%!important;max-height:none!important;padding:0!important;overflow:visible!important;
+ color:var(--nsCream)!important;background:none!important;border:none!important;box-shadow:none!important;backdrop-filter:none!important;animation:none!important;text-align:left!important;transform:none!important}
+#mainOverlay #homeView.modal:before,#mainOverlay #homeView.modal:after{display:none!important}
+#homeView .nsLayout{display:grid;grid-template-columns:minmax(320px,43%) minmax(320px,40%);justify-content:space-between;align-items:center;gap:26px;font:500 15px var(--nsFont)}
+#nsLobby{width:100%;max-width:465px;justify-self:center}
+#nsLobby .nsCap{font:700 12px var(--nsFont);letter-spacing:5px;text-transform:uppercase;color:#ffc279;display:flex;justify-content:center;align-items:center;gap:15px}
+.nsCap i{height:1px;width:46px;background:#ffbd6a99;position:relative}.nsCap i:before{content:'';position:absolute;width:5px;height:5px;background:var(--nsGold);right:0;top:-2px;transform:rotate(45deg)}.nsCap i:last-child{transform:rotate(180deg)}
+body #homeView #nsLobby h1{font:400 clamp(46px,6.35vw,83px)/1.12 Rye,serif!important;color:#fff0d9!important;letter-spacing:-.061em!important;text-shadow:0 .055em #633121,0 7px 25px #01050a!important;margin:7px 0 30px!important;text-align:center!important;white-space:nowrap}
+#nsLobby h1 span{color:var(--nsGold)}
+#nsName{display:flex;align-items:center;gap:18px;border:1px solid var(--nsEdge);background:#0a151bc4;border-radius:9px;min-height:52px;padding:0 18px}
+#nsName label{font:700 12px var(--nsFont);color:#f4c594;text-transform:uppercase;letter-spacing:1px;border-right:1px solid #ffffff30;padding-right:17px}
+#homeView #nsName #playerName{background:none!important;box-shadow:none!important;flex:1;width:100px!important;font:500 16px var(--nsFont)!important;border:none!important;padding:8px 0!important;color:white!important}
+#nsName:focus-within{border-color:#89e2de}
+#homeView .nsLayout button,#nsDialog button,#nsFilters button,#nsDialog select,#nsInvite button,.nsInvite button,#homeView #nsLobby select,#nsFilters select,#nsFilters input{
+ font:700 15px var(--nsFont)!important;background:linear-gradient(#1c292fe6,#0b151bee)!important;color:var(--nsCream)!important;border:1px solid var(--nsEdge)!important;
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;box-shadow:none!important;border-radius:9px!important;
+ cursor:pointer;letter-spacing:normal!important;text-shadow:none!important;margin:0!important;padding:10px 14px!important;width:auto!important;text-transform:none!important;transition:filter .14s,background .14s,border .14s;touch-action:manipulation}
+#homeView #nsLobby button:hover,#homeView #nsCast button:hover,#nsDialog button:hover{filter:brightness(1.17);border-color:#ffcb92!important}
+#homeView #nsLobby button:disabled{opacity:.6;cursor:wait}
+#nsTabs,#nsExtra,.nsRow,#nsJoin{display:flex;gap:9px;align-items:stretch}
+#nsTabs{margin:18px 0;gap:0;border-bottom:1px solid #ffffff24}
+#homeView #nsTabs button{flex:1;background:none!important;border:none!important;border-bottom:3px solid transparent!important;border-radius:0!important;color:#d0c8c0!important;padding:8px 2px!important}
+#homeView #nsTabs button[aria-pressed="true"]{border-color:var(--nsGold)!important;color:#ffbd74!important}
+#nsActions [hidden],#skinGrid [hidden],#nsSubtitle[hidden]{display:none!important}
+#homeView #nsLobby :is(#quickBtn,#createBtn,#botBtn),#nsDialog button.nsGo{
+ width:100%!important;background:linear-gradient(#ffb960,#f28636)!important;color:#261411!important;font:700 23px/1.2 Oswald,var(--nsFont)!important;text-transform:uppercase!important;min-height:61px;border-color:#ffce8c!important;letter-spacing:.6px!important;box-shadow:0 3px #95401c,0 7px 24px #eb75241f!important}
+#homeView #nsLobby #quickBtn{justify-content:space-between;padding:12px 22px!important}
+#nsExtra,#nsJoin{margin-top:13px}
+#homeView #nsLobby #nsExtra button{flex:1;min-width:0;padding:9px 5px!important}
+#nsExtra svg,#nsSuit svg,#nsTrain svg{color:var(--nsGold);width:19px}
+#nsJoin input{min-width:0;flex:1}
+#homeView #nsJoin #joinBtn{min-width:33%;color:var(--nsGold)!important}
+#homeView #practice select,.nsRow>*{flex:1;min-width:0}
+#homeView #nsLobby #practice select,#nsDialog select,#nsFilters select{background:#10222b!important}
+#homeView #nsLobby #practice #nsMode{width:100%!important;margin:8px 0!important}
+#nsLobby .nsFoot,#nsNet{display:flex;align-items:center;justify-content:center;gap:13px;margin-top:16px}
+#nsLobby .nsFoot b{width:3px;height:3px;background:#efb474;border-radius:100%}
+#homeView #nsLobby .nsFoot button{border:none!important;background:none!important;font-size:13px!important;padding:4px 0!important;color:#f5d9be!important;min-height:40px}
+#nsNet{margin:10px auto 0;gap:8px}
+#nsNet:before{content:'';width:6px;height:6px;border-radius:50%;background:#6bdfba;box-shadow:0 0 11px #34eab1}
+#homeView #connectionStatus{font:500 12px var(--nsFont)!important;margin:0!important;max-width:80%;line-height:1.35!important}
+#nsCast{width:100%;text-align:center;min-width:0;align-self:center;position:relative}
+#nsModel{height:clamp(220px,47vh,480px);position:relative;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#nsModel #heroPreviewName{display:none}
+#nsModel #heroPreview{height:100%;width:100%;position:relative;filter:drop-shadow(0 10px 15px #0008);mask-image:linear-gradient(#000 0 86%,transparent 100%)}
+#nsModel canvas{height:100%;width:100%;object-fit:contain;display:block}
+#nsModel #heroPreview:not([data-preview-status="ready"]){background:var(--ns-photo) center/contain no-repeat;mask-image:radial-gradient(ellipse 48% 60% at center,#000 60%,transparent 95%)}
+#nsModel #heroPreview:not([data-preview-status="ready"]) canvas{visibility:hidden}
+#nsCaption{position:relative;margin:-18px auto 0;max-width:455px;border-radius:16px;background:linear-gradient(#0e191feb,#09141af9);border:1px solid #ffbf764d;box-shadow:0 15px 38px #01071085;padding:16px 20px 8px}
+#nsTitle{display:grid;grid-template-columns:42px auto 42px;align-items:center;gap:5px;min-height:90px}
+#nsTitle strong{display:block;color:#ffe6bf;font:700 clamp(25px,2.2vw,32px)/1.2 Oswald,var(--nsFont);text-transform:uppercase}
+#nsTitle span{display:block;color:#d2d6d4;margin:6px 0;font-size:13px;line-height:1.35;text-wrap:balance}
+#homeView #nsTitle button{width:42px!important;border:none!important;background:none!important;padding:0!important;color:#feb467!important}
+#nsPrev svg{transform:rotate(180deg)}
+#homeView #nsRoster #charGrid{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px!important;margin:12px 0 5px!important}
+#homeView #charGrid button.choice{position:relative;display:block!important;width:100%!important;aspect-ratio:1/1.09;min-height:0!important;padding:0!important;overflow:hidden;opacity:.82;background:#152830!important;box-shadow:none!important;border:2px solid transparent!important}
+#homeView #charGrid button.choice img{width:100%;height:100%;object-fit:cover;object-position:50% 32%;position:absolute;inset:0}
+#homeView #charGrid button.choice.selected{border-color:#ffab4d!important;opacity:1;box-shadow:0 0 11px #ff9d3744!important}
+#homeView #nsSuit #garageBtn{color:#f4d6b0!important;background:none!important;border:none!important;width:100%!important;font-size:14px!important;min-height:40px}
+body #mainOverlay .modal:not(#homeView),#nsDialog{background:linear-gradient(152deg,#15272efc,#091218fd)!important;border:1px solid var(--nsEdge)!important;box-shadow:0 28px 100px #020910a8!important;font-family:var(--nsFont)}
+#mainOverlay .modal:not(#homeView) h1,#nsDialog h2{font-family:Oswald,var(--nsFont)!important;letter-spacing:.03em!important;color:var(--nsCream)!important}
+#nsDialog{width:min(480px,94vw);padding:20px 22px;border-radius:19px;color:#f7e7d5;max-height:89dvh;font:500 15px/1.5 var(--nsFont);overscroll-behavior:contain}
+#nsDialog::backdrop{background:#000a}
+#nsDialog header,#nsContent label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#nsContent label{min-height:42px;border-bottom:1px solid #ffffff10}
+#nsContent input{width:34%;accent-color:#ffa855}
+#nsContent input[type=checkbox]{width:22px;height:22px;cursor:pointer}
+#nsDialog #nsClose{padding:5px 12px!important;font-size:24px!important}
+#nsDialog h2{font-size:26px;margin:0}
+#nsDialog .nsRow{margin-top:12px}
+#nsDialog header{margin-bottom:12px}
+#nsDialog button.nsGo{font-size:18px!important;min-height:46px}
+#nsDialog small,#nsNumbers,#nsDialog .nsMeta{font-size:13px;color:#ffca85}
+#nsNumbers{white-space:pre-line;background:#0003;padding:10px;border-radius:10px}
+#nsCards{display:flex;gap:10px;justify-content:center;margin:15px 0}
+#nsCards b{display:grid;place-items:center;width:72px;aspect-ratio:2/3;border:3px double #ffdc98;border-radius:8px;background:#14494b;font:24px Rye}
+#nsHistory{padding-left:25px;overflow-wrap:anywhere}
+#nsHistory li{margin:7px 0;border-bottom:1px solid #ffd78a1f;padding:4px}
+#nsFilters{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+#nsFilters>*{min-width:0;flex:1 1 120px}
+#nsFilters :is(button,select,input){font-size:13px!important;padding:8px!important;min-height:40px}
+#nsFound,#nsSeatsTaken{margin:8px;text-align:center;font:500 13px var(--nsFont);color:#ffc88b}
+#garagePreview[data-preview-character=red]{--ns-photo:url(/models/portraits/red.jpg)}
+#garagePreview[data-preview-character=vega]{--ns-photo:url(/models/portraits/vega.jpg)}
+#garagePreview:is([data-preview-character=red],[data-preview-character=vega])[data-preview-status=unavailable]{background:var(--ns-photo) center/contain no-repeat!important}
+#nsSubtitle{position:fixed;z-index:7;bottom:29%;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:9px;background:#071119de;color:white;text-align:center;font:500 14px var(--nsFont);max-width:min(540px,85%);pointer-events:none}
+body.agro-rodeo #nsSubtitle{bottom:9%}
+#leftpanel .playerTag img.face{width:32px;height:36px;border-radius:6px;object-fit:cover}
+#leftpanel .playerTag .pmeta{min-width:0}
+#leftpanel .playerTag strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#bottom .playingcard.selected{outline:3px solid #ffbc52!important;box-shadow:0 0 18px #f2ac4859!important}
+#bottom .playingcard.bull .corner{color:#ad3814!important}
+.ns-contrast #bottom .playingcard{background:#fff;color:#080808;border-color:#100f14}
+.ns-large :is(#hint,#statusLine,.playerTag strong,#nsSubtitle,#nsSkill,#nsContent){font-size:17px!important}
+.ns-reduce :is(#mainOverlay,#bottom,#leftpanel,#scene) *{animation-duration:.001s!important;transition:none!important}
+#agro3dInitError button{border-radius:9px;background:#182b30;color:#fff;padding:8px;cursor:pointer}
+@media(max-width:970px),(max-height:570px){
+ #homeView .nsLayout{grid-template-columns:minmax(298px,1fr) minmax(284px,1fr);gap:26px}
+ #homeView #nsRoster #charGrid{gap:4px!important}
+ #nsCaption{padding:9px 10px 3px}
+ #nsTitle span{font-size:12px}#nsTitle{min-height:75px}
+ #nsLobby .nsFoot{gap:8px}#homeView #nsLobby .nsFoot button{font-size:12px!important}
+ #nsLobby .nsFoot svg,#nsExtra svg{display:none}
+ #homeView #nsLobby #nsExtra button{font-size:13px!important}
+}
+@media(max-height:570px) and (min-width:680px){
+ body[data-view="homeView"] #mainOverlay.overlay{padding:calc(48px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))!important}
+ body #homeView #nsLobby h1{font-size:42px!important;margin:0 0 10px!important}
+ #nsLobby .nsCap,#nsNet{display:none}
+ #nsName{min-height:40px}
+ #nsTabs{margin:4px 0 8px}#nsLobby .nsFoot,#nsExtra{margin-top:7px}
+ #homeView #nsLobby #quickBtn,#homeView #nsLobby #botBtn{min-height:46px;font-size:18px!important;padding:6px 15px!important}
+ #nsModel{height:max(132px,calc(100dvh - 239px))}
+ #nsCaption{max-width:355px}#nsTitle strong{font-size:22px}#nsTitle{min-height:60px}
+ #homeView #nsRoster #charGrid{margin:5px 0!important}
+ #homeView #nsTabs button{min-height:39px}
+}
+@media(max-width:679px){
+ body[data-view="homeView"] #mainOverlay.overlay{padding:calc(51px + env(safe-area-inset-top)) max(13px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(13px,env(safe-area-inset-left))!important;background-position:65% center!important}
+ body[data-view="homeView"] #topbar{padding:calc(6px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))!important}
+ #homeView .nsLayout{display:flex;flex-direction:column;gap:6px}
+ #nsLobby{display:contents}
+ #nsLobby .nsCap{display:none}
+ body #homeView #nsLobby h1{order:-4;font-size:clamp(39px,13vw,63px)!important;margin:2px 0!important}
+ #nsCast{order:-3;max-width:405px}
+ #nsModel{height:clamp(130px,calc(100dvh - 618px),285px)}
+ #nsCaption{padding:7px 10px 0;margin-top:-11px}
+ #nsTitle{min-height:60px}#nsTitle strong{font-size:22px}
+ #nsTitle span{margin:2px 0 0;font-size:12px}
+ #homeView #nsRoster #charGrid{margin:6px 0 0!important;gap:6px!important}
+ #homeView #nsSuit #garageBtn{padding:3px!important;font-size:13px!important}
+ #nsName,#nsTabs,#nsActions{width:min(100%,405px)}
+ #nsName{min-height:43px}
+ #nsTabs{margin:0 0 4px}
+ #homeView #nsTabs button{font-size:14px!important;min-height:41px}
+ #homeView #nsLobby #quickBtn,#homeView #nsLobby #createBtn,#homeView #nsLobby #botBtn{min-height:50px;font-size:20px!important;padding:8px 16px!important}
+ #nsExtra{margin-top:10px}
+ #nsLobby .nsFoot,#nsNet{margin:0 auto}
+ #nsNet{display:none}
+ #leftpanel .playerTag img.face{width:22px;height:25px}
+ #nsSubtitle{bottom:32%;font-size:12px;width:max-content}
+ #nsDialog{padding:14px}
+}
+body #topbar #agroAccountButton{width:auto!important;max-width:158px!important;padding-inline:13px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#moreTray #agroAccountButton{font-size:0!important}
+#moreTray #agroAccountButton:after{content:'Профиль';font-size:9px}
+body[data-view=homeView] #topbar #cameraReset,body[data-view=homeView] #topbar #agroSocialToggle{display:none!important}
+/* Keep the model and purchase target readable at phone widths. */
+body #mainOverlay #garageView .wardrobeLayout{width:100%!important;justify-items:stretch!important;grid-template-columns:minmax(210px,32%) minmax(0,1fr);gap:14px}
+body #mainOverlay #garageView .wardrobeLayout .characterPreview{width:100%!important;max-width:none!important;justify-self:stretch!important;min-width:0!important;margin:0!important;top:0}
+body #garageView .characterPreview #skinConfirm{height:auto!important;white-space:normal!important;line-height:1.24!important;overflow-wrap:anywhere;padding:10px!important;font:700 13px var(--nsFont)!important;min-height:44px}
+body #mainOverlay #garageView .wardrobeLayout #garagePreview{min-width:0!important;max-height:310px!important}
+#garageView #skinPreviewDetails{overflow-wrap:anywhere!important;min-width:0;line-height:1.25}
+body #garageView #skinGrid{align-content:start}
+#garageView #garageBack{position:sticky;bottom:0;z-index:4}
+body:not(.agro-game-active) #netP:empty{display:none!important}
+#nsDialog input[type=range]{padding:0}
+#nsTools svg{flex-shrink:0}
+body #mainOverlay #nsLobby #nsName #playerName{outline-offset:0}
+@media(max-width:680px){
+ body #mainOverlay #garageView .wardrobeLayout{grid-template-columns:minmax(0,1fr)!important}
+ body #mainOverlay #garageView .wardrobeLayout .characterPreview{display:grid;grid-template-columns:minmax(0,48%) minmax(0,1fr);align-items:center;padding:7px;gap:5px 8px}
+ body #mainOverlay #garageView .wardrobeLayout #garagePreview{grid-column:1;grid-row:1/span 4;align-self:center;width:100%!important;height:auto!important;max-height:214px!important}
+ #garageView .characterPreview :is(#garagePreviewName,.previewControls,#skinPreviewDetails,#skinConfirm){grid-column:2;width:100%;min-width:0}
+ #garageView #skinGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #garageView .previewControls button{min-height:40px!important}
+ #garageView .intro,#garageView .eyebrow{display:none}
+ #garageView #garageCharacter{margin-bottom:0}
+}
+@media(max-height:500px){
+ body #mainOverlay #garageView .wardrobeLayout .characterPreview{position:static}
+ #garageView #garageBack{position:static}
+}
+body.agro-rodeo :is(#hand,#agroHandControls,#agroQuickDock,#emoBar,#bottom .controls){display:none!important}
+body.agro-rodeo #bottom{min-height:0!important}
+body #nsResultLog{display:block;width:100%;margin:12px auto 0}
+#bottom .controls .action:not(:disabled){border:1px solid #f5c18d!important}
+body:not(.agro-rodeo) #bottom .controls{margin-top:6px}
+body.agro-game-active #bottom #hint{color:#f4ebe3}
+body.agro-game-active #agroPerfHud{bottom:auto!important;top:calc(50% - 12px);right:5px;font-size:9px!important;opacity:.82}
+@media(max-width:600px){
+ body #topbar .brand{max-width:19vw;overflow:hidden;text-overflow:ellipsis}
+ body.agro-game-active #topbar #roomPill{font-size:0!important;gap:0!important}
+ body.agro-game-active #topbar #roomPillCode{font-size:12px}
+ body.agro-game-active #bottom .controls{margin-top:8px!important}
+}

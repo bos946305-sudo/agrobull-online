@@ -79,15 +79,15 @@
     if(reducedEffects){S.card();return;}
     if(typeof scene==='undefined'||!scene||typeof camera==='undefined'||!camera)return;
     const actor=actorModels.get(playerId);
-    const stack=(typeof cardStack!=='undefined'&&cardStack)?cardStack.children.slice(-count):[];
-    stack.forEach(c=>c.visible=false);
+    const pile=typeof cardStack!=='undefined'?cardStack?.userData.agroPile:null;
+    const releases=pile?.takeTop(count)||[];
     const start=actor&&actor.group.visible?actor.group.localToWorld(new T.Vector3(.34,1.12,.55)):camera.localToWorld(new T.Vector3(.18,-.48,-.78));
     for(let i=0;i<count;i++){
       const m=new T.Mesh(new T.BoxGeometry(.52,.025,.72),cardBack());m.castShadow=true;m.visible=false;m.position.copy(start);
       m.rotation.set(rnd()*5,rnd()*5,rnd()*5);scene.add(m);
       const target=new T.Vector3((rnd()-.5)*.36,TABLE_Y,-.4+(rnd()-.5)*.36),flight=.48+rnd()*.16,v=target.clone().sub(start).divideScalar(flight);
       v.y=(target.y-start.y+4.9*flight*flight)/flight;
-      effects.push({kind:'throw',mesh:m,v,spin:new T.Vector3((rnd()-.5)*22,(rnd()-.5)*12,(rnd()-.5)*22),delay:i*.12,source:stack[i]||null,landed:false,age:0});
+      effects.push({kind:'throw',mesh:m,v,spin:new T.Vector3((rnd()-.5)*22,(rnd()-.5)*12,(rnd()-.5)*22),delay:i*.12,release:releases[i]||null,landed:false,age:0});
     }
     S.card();
   }
@@ -99,10 +99,11 @@
       x.fillStyle=g;x.fillRect(0,0,256,360);x.strokeStyle='#a87942';x.lineWidth=9;x.strokeRect(9,9,238,342);
       x.textAlign='center';x.fillStyle='#30231b';x.font='bold 104px Arial';x.fillText(data.icon||'?',128,166);
       x.font='bold 25px Arial';x.fillText(String(data.name||'').slice(0,16),128,254);
-      const face=new T.MeshStandardMaterial({map:new T.CanvasTexture(c),roughness:.48}),edge=new T.MeshStandardMaterial({color:0xe7d8bd});
+      const faceMap=new T.CanvasTexture(c);
+      const face=new T.MeshStandardMaterial({map:faceMap,roughness:.48}),edge=new T.MeshStandardMaterial({color:0xe7d8bd});
       const m=new T.Mesh(new T.BoxGeometry(.52,.025,.72),[edge,edge,face,cardBack(),edge,edge]);
       m.castShadow=true;m.position.set((i-(cards.length-1)/2)*.62,TABLE_Y+.02,-.42);m.rotation.set(Math.PI,(rnd()-.5)*.12,0);scene.add(m);
-      effects.push({kind:'flip',mesh:m,age:-i*.12,x:m.position.x,baseY:TABLE_Y+.02,hit:false});
+      effects.push({kind:'flip',mesh:m,age:-i*.12,x:m.position.x,baseY:TABLE_Y+.02,faceMap,hit:false});
     });
   }
   function stepCards(dt){
@@ -120,14 +121,14 @@
         if(e.landed){
           const q=Math.min(1,dt*9);m.rotation.x+=(0-m.rotation.x)*q;m.rotation.z+=(0-m.rotation.z)*q;m.position.y=TABLE_Y;
           if(Math.abs(m.rotation.x)+Math.abs(m.rotation.z)<.025||e.age>2.3){
-            if(e.source)e.source.visible=true;scene.remove(m);m.geometry.dispose();m.material.dispose();effects.splice(i,1);
+            e.release?.();scene.remove(m);m.geometry.dispose();m.material.dispose();effects.splice(i,1);
           }
         }
       }else{
         e.age+=dt;if(e.age<0)continue;const k=clamp(e.age/.82,0,1);
         m.rotation.x=Math.PI*(1-ease(k));m.position.x=e.x*ease(k);m.position.y=e.baseY+(k<1?Math.sin(Math.PI*k)*.72:0);
         if(!e.hit&&k>.42){e.hit=true;S.card()}
-        if(e.age>3.4){scene.remove(m);m.geometry.dispose();m.material.forEach(mat=>{if(mat.map)mat.map.dispose();mat.dispose()});effects.splice(i,1)}
+        if(e.age>3.4){scene.remove(m);m.geometry.dispose();e.faceMap?.dispose();new Set(m.material).forEach(mat=>mat.dispose());effects.splice(i,1)}
       }
     }
   }

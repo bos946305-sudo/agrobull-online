@@ -4,7 +4,9 @@
   if (typeof socket === 'undefined' || !socket || !window.RTCPeerConnection || !navigator.mediaDevices) return;
 
   const STORAGE_KEY = 'agro_voice_vol_v1';
+  const JOIN_TIMEOUT_MS = 8000;
   let enabled = false, muted = false, stream = null, config = null;
+  let pendingJoin = null, activeRoom = null, activeRequestId = null, resume = null, nextRequestId = 0;
   let roster = [], panelOpen = false, audioContext = null;
   const connections = new Map(), pendingIce = new Map(), audioElements = new Map();
   const speaking = new Map(), peerMuted = new Map(), meters = new Map();
@@ -57,6 +59,7 @@
   }
 
   function render() {
+    button.textContent = enabled && muted ? '🔇' : '🎙';
     if (!panelOpen) return;
     const others = roster.filter(player => String(player.id) !== selfId());
     let html = '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">' +
@@ -66,8 +69,13 @@
 
     html += enabled
       ? '<button id="agroVoiceLeave" style="width:100%">Выйти из голоса</button>'
-      : '<button class="voiceGo" id="agroVoiceJoin" style="width:100%">Войти в голосовой чат</button>' +
-        '<div style="opacity:.72;margin-top:7px;font-weight:600">Микрофон запрашивается только после нажатия.</div>';
+      : pendingJoin
+        ? '<div role="status" style="margin:8px 0">' +
+          (pendingJoin.sent ? 'Сервер подтверждает вход…' : 'Запрашиваем микрофон…') + '</div>' +
+          '<button id="agroVoiceLeave" style="width:100%">Отменить вход</button>'
+        : '<button class="voiceGo" id="agroVoiceJoin" style="width:100%">' +
+          (resume ? ('Вернуться в голос' + (resume.muted ? ' без звука' : '')) : 'Войти в голосовой чат') +
+          '</button><div style="opacity:.72;margin-top:7px;font-weight:600">Микрофон запрашивается только после нажатия.</div>';
 
     if (!others.length) {
       html += '<div style="opacity:.7;margin-top:9px">В комнате пока нет других игроков.</div>';
@@ -102,56 +110,126 @@
         if (audio) audio.volume = value / 100;
       };
     });
-    button.textContent = enabled ? (muted ? '🔇' : '🎙') : '🎙';
+  }
+
+  const roomCode = () => typeof room === 'undefined' || room == null ? null : String(room);
+  const accountReady = () => !window.AgroAccountReady || window.AgroAccountReady();
+  const sameRoom = request => request.room === roomCode();
+  const inform = message => { if (typeof notify === 'function') notify(message); };
+
+  function stopTracks(mediaStream) {
+    if (!mediaStream) return;
+    for (const track of mediaStream.getTracks()) {
+      try { track.stop(); } catch (_) {}
+    }
   }
 
   async function joinVoice() {
-    if (enabled) return;
+    if (enabled || pendingJoin || !socket.connected) return;
+    if (typeof room !== 'undefined' && !roomCode()) { inform('Сначала войди в комнату'); return; }
+    if (!accountReady()) { inform('Для голосового чата войди в аккаунт'); return; }
     if (!window.isSecureContext && location.hostname !== 'localhost') {
-      if (typeof notify === 'function') notify('Для микрофона нужен HTTPS.');
+      inform('Для микрофона нужен HTTPS.');
       return;
     }
+    const request = { id: ++nextRequestId, room: roomCode(), sent: false, timer: null };
+    pendingJoin = request;
+    render();
+    let acquired;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      // Request from the button gesture, but don't transmit/start meters before approval.
+      acquired = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
-    } catch (error) {
-      if (typeof notify === 'function') notify('Нет доступа к микрофону — разреши его в настройках браузера.');
+    } catch (_) {
+      if (pendingJoin !== request) return;
+      resetVoice({ tellServer: false, keepResume: true });
+      inform('Нет доступа к микрофону — разреши его в настройках браузера.');
       return;
     }
-    enabled = true;
+    if (pendingJoin !== request || !socket.connected || !sameRoom(request) || !accountReady()) {
+      stopTracks(acquired);
+      if (pendingJoin === request) resetVoice({ tellServer: false, keepResume: true });
+      return;
+    }
+
+    stream = acquired;
+    stream.getAudioTracks().forEach(track => {
+      track.enabled = false;
+      track.addEventListener?.('ended', () => {
+        if (stream !== acquired) return;
+        leaveVoice();
+        inform('Микрофон отключён.');
+      }, { once: true });
+    });
+    request.sent = true;
+    request.timer = setTimeout(() => {
+      if (pendingJoin !== request) return;
+      resetVoice({ tellServer: true, keepResume: true });
+      inform('Сервер не подтвердил вход в голосовой чат. Попробуй ещё раз.');
+    }, JOIN_TIMEOUT_MS);
+    render();
+    try { socket.emit('voiceJoin', { requestId: request.id }); }
+    catch (_) {
+      resetVoice({ tellServer: true, keepResume: true });
+      inform('Не удалось подключиться к голосовому чату.');
+    }
+  }
+
+  function resetVoice({ tellServer = true, keepResume = false } = {}) {
+    const leaveRequestId = activeRequestId ?? (pendingJoin?.sent ? pendingJoin.id : null);
+    if (pendingJoin?.timer != null) clearTimeout(pendingJoin.timer);
+    pendingJoin = null;
+    if (!keepResume) resume = null;
+    config = null;
+    activeRoom = null;
+    activeRequestId = null;
+    enabled = false;
     muted = false;
-    if (audioContext && audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-    socket.emit('voiceJoin');
-    startMeter(stream, '__self');
+    const oldStream = stream;
+    stream = null;
+    stopTracks(oldStream);
+    closeAllConnections();
+    // Closing the graph releases nodes even on repeated joins or permission races.
+    if (audioContext) {
+      const oldContext = audioContext;
+      audioContext = null;
+      try { oldContext.close()?.catch(() => {}); } catch (_) {}
+    }
+    if (leaveRequestId != null && tellServer && socket.connected) {
+      try { socket.emit('voiceLeave', { requestId: leaveRequestId }); } catch (_) {}
+    }
     render();
   }
 
-  function leaveVoice() {
-    if (!enabled && !stream) return;
-    enabled = false;
-    try { socket.emit('voiceLeave'); } catch (_) {}
-    closeAllConnections();
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    stream = null;
-    muted = false;
-    render();
-  }
+  function leaveVoice() { resetVoice(); }
 
   function toggleMute() {
-    if (!stream) return;
+    if (!enabled || !stream) return;
     muted = !muted;
     stream.getAudioTracks().forEach(track => { track.enabled = !muted; });
     socket.emit('voiceMute', { muted });
     render();
   }
 
-  function closeAllConnections() {
-    Array.from(connections.keys()).forEach(dropPeer);
-    meters.forEach(timer => clearInterval(timer));
-    meters.clear();
-    speaking.clear();
+  function stopMeter(id) {
+    const meter = meters.get(id);
+    if (!meter) return;
+    clearInterval(meter.timer);
+    try { meter.source.disconnect(); } catch (_) {}
+    try { meter.analyser.disconnect(); } catch (_) {}
+    meters.delete(id);
   }
+
+  function closeAllConnections() {
+    Array.from(connections.keys()).forEach(id => dropPeer(id, false));
+    Array.from(meters.keys()).forEach(stopMeter);
+    pendingIce.clear();
+    speaking.clear();
+    peerMuted.clear();
+  }
+
+  const currentPeer = (id, connection) => enabled && connections.get(id) === connection;
 
   function connectPeer(id) {
     id = String(id);
@@ -162,13 +240,14 @@
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
     pc.onicecandidate = event => {
-      if (event.candidate) socket.emit('voiceSignal', { to: id, data: { candidate: event.candidate } });
+      if (currentPeer(id, pc) && event.candidate) socket.emit('voiceSignal', { to: id, data: { candidate: event.candidate } });
     };
     pc.ontrack = event => {
       const remoteStream = event.streams && event.streams[0];
-      if (remoteStream) attachAudio(id, remoteStream);
+      if (currentPeer(id, pc) && remoteStream) attachAudio(id, remoteStream);
     };
     pc.onconnectionstatechange = () => {
+      if (!currentPeer(id, pc)) return;
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropPeer(id);
       else render();
     };
@@ -179,15 +258,18 @@
 
   async function createOffer(id, pc) {
     try {
-      await pc.setLocalDescription(await pc.createOffer());
-      socket.emit('voiceSignal', { to: id, data: { description: pc.localDescription } });
+      const offer = await pc.createOffer();
+      if (!currentPeer(id, pc)) return;
+      await pc.setLocalDescription(offer);
+      if (currentPeer(id, pc)) socket.emit('voiceSignal', { to: id, data: { description: pc.localDescription } });
     } catch (error) {
+      if (!currentPeer(id, pc)) return;
       console.warn('[voice] offer failed:', error);
       dropPeer(id);
     }
   }
 
-  function dropPeer(id) {
+  function dropPeer(id, refresh = true) {
     id = String(id);
     const pc = connections.get(id);
     if (pc) {
@@ -204,10 +286,8 @@
       audio.remove();
     }
     audioElements.delete(id);
-    const timer = meters.get(id);
-    if (timer) clearInterval(timer);
-    meters.delete(id);
-    render();
+    stopMeter(id);
+    if (refresh) render();
   }
 
   function attachAudio(id, mediaStream) {
@@ -234,13 +314,13 @@
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
       audioContext = audioContext || new AudioContextClass();
+      stopMeter(id);
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 512;
-      audioContext.createMediaStreamSource(mediaStream).connect(analyser);
+      const source = audioContext.createMediaStreamSource(mediaStream);
+      source.connect(analyser);
       const buffer = new Uint8Array(analyser.fftSize);
-      const old = meters.get(id);
-      if (old) clearInterval(old);
-      meters.set(id, setInterval(() => {
+      const timer = setInterval(() => {
         analyser.getByteTimeDomainData(buffer);
         let sum = 0;
         for (const sample of buffer) sum += (sample - 128) * (sample - 128);
@@ -249,7 +329,8 @@
           speaking.set(id, active);
           render();
         }
-      }, 150));
+      }, 150);
+      meters.set(id, { source, analyser, timer });
     } catch (error) {
       console.warn('[voice] audio meter unavailable:', error);
     }
@@ -267,14 +348,18 @@
       const candidate = event.data.candidate;
       if (description) {
         await pc.setRemoteDescription(description);
+        if (!currentPeer(id, pc)) return;
         const queued = pendingIce.get(id) || [];
         for (const item of queued) {
           try { await pc.addIceCandidate(item); } catch (_) {}
+          if (!currentPeer(id, pc)) return;
         }
         pendingIce.set(id, []);
         if (description.type === 'offer') {
-          await pc.setLocalDescription(await pc.createAnswer());
-          socket.emit('voiceSignal', { to: id, data: { description: pc.localDescription } });
+          const answer = await pc.createAnswer();
+          if (!currentPeer(id, pc)) return;
+          await pc.setLocalDescription(answer);
+          if (currentPeer(id, pc)) socket.emit('voiceSignal', { to: id, data: { description: pc.localDescription } });
         }
       } else if (candidate) {
         if (pc.remoteDescription) await pc.addIceCandidate(candidate);
@@ -285,13 +370,32 @@
         }
       }
     } catch (error) {
-      console.warn('[voice] signalling error:', error);
+      if (currentPeer(id, pc)) console.warn('[voice] signalling error:', error);
     }
   }
 
+  socket.on('authOut', () => exitRoom());
   socket.on('voiceConfig', data => {
+    const request = pendingJoin;
+    if (!request?.sent || !stream || data?.requestId !== request.id) return;
+    if (!socket.connected || !sameRoom(request) || !accountReady() ||
+        !data || data.self == null || !Array.isArray(data.peers)) {
+      resetVoice({ tellServer: true, keepResume: true });
+      return;
+    }
+    clearTimeout(request.timer);
+    pendingJoin = null;
     config = data;
-    (data.peers || []).forEach(connectPeer);
+    activeRoom = request.room;
+    activeRequestId = request.id;
+    muted = !!resume?.muted;
+    resume = null;
+    enabled = true;
+    stream.getAudioTracks().forEach(track => { track.enabled = !muted; });
+    if (muted) socket.emit('voiceMute', { muted: true });
+    startMeter(stream, '__self');
+    if (audioContext?.state === 'suspended') audioContext.resume().catch(() => {});
+    data.peers.forEach(connectPeer);
     render();
   });
   socket.on('voicePeerJoined', event => {
@@ -299,24 +403,43 @@
   });
   socket.on('voicePeerLeft', event => { if (event && event.id != null) dropPeer(event.id); });
   socket.on('voiceMuted', event => {
-    if (event && event.id != null) {
+    if (enabled && event && event.id != null) {
       peerMuted.set(String(event.id), !!event.muted);
       render();
     }
   });
   socket.on('voiceSignal', handleSignal);
   socket.on('voiceError', event => {
-    if (typeof notify === 'function') notify(event && event.message || 'Голосовой чат недоступен.');
+    const relevant = pendingJoin?.id ?? activeRequestId;
+    if (relevant == null || (event?.requestId != null && event.requestId !== relevant)) return;
+    resetVoice({ tellServer: false, keepResume: true });
+    inform(event && event.message || 'Голосовой чат недоступен.');
   });
-  socket.on('voiceForceLeave', () => {
-    enabled = false;
-    closeAllConnections();
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    stream = null;
-    muted = false;
-    config = null;
-    render();
+  socket.on('voiceForceLeave', event => {
+    const relevant = pendingJoin?.id ?? activeRequestId;
+    if (relevant != null && (event?.requestId == null || event.requestId === relevant)) {
+      resetVoice({ tellServer: false });
+    }
   });
+  function exitRoom(tellServer = true) {
+    panelOpen = false;
+    panel.style.display = 'none';
+    roster = [];
+    resetVoice({ tellServer });
+  }
+  // Includes modes that emit leaveRoom from dynamically created buttons.
+  if (typeof socket.onAnyOutgoing === 'function') {
+    socket.onAnyOutgoing(event => { if (event === 'leaveRoom') exitRoom(false); });
+  } else {
+    for (const selector of ['#leaveBtn', '#resultBack']) {
+      document.querySelector(selector)?.addEventListener('click', () => exitRoom());
+    }
+  }
+  for (const event of ['rejoinFailed', 'replaced', 'kicked']) socket.on(event, () => exitRoom());
+  socket.on('quickMatchCancelled', data => {
+    if (data?.roomCode && [activeRoom, pendingJoin?.room].includes(data.roomCode)) exitRoom(false);
+  });
+  window.addEventListener('pagehide', () => exitRoom());
 
   function updateRoster(data) {
     if (data && Array.isArray(data.players)) {
@@ -329,24 +452,22 @@
   socket.on('diceState', updateRoster);
   socket.on('pokerState', updateRoster);
 
-  socket.on('joined', () => {
-    if (enabled) {
-      closeAllConnections();
-      config = null;
-      socket.emit('voiceJoin');
+  socket.on('joined', data => {
+    const nextRoom = data?.roomCode == null ? roomCode() : String(data.roomCode);
+    if (pendingJoin && (!data?.rejoined || pendingJoin.room !== nextRoom)) resetVoice();
+    if (enabled && (!data?.rejoined || activeRoom !== nextRoom)) resetVoice();
+    if (data?.rejoined && resume && resume.room === nextRoom) {
+      // A reconnect never requests audio by itself. It offers the explicit button.
+      panelOpen = true;
+      panel.style.display = 'block';
+    } else if (resume) {
+      resume = null;
     }
-  });
-  socket.on('disconnect', () => {
-    config = null;
-    closeAllConnections();
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    stream = null;
-    enabled = false;
-    muted = false;
     render();
   });
-  socket.on('connect', () => {
-    if (enabled && stream) socket.emit('voiceJoin');
+  socket.on('disconnect', () => {
+    if (enabled) resume = { room: activeRoom, muted };
+    resetVoice({ tellServer: false, keepResume: true });
   });
 
   document.addEventListener('pointerdown', () => {

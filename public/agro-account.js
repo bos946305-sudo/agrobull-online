@@ -242,6 +242,7 @@
     if (close) close.addEventListener('click', () => { markAccountPrompted(); overlay.style.display = 'none'; });
   }
 
+  window.AgroAccountReady=()=>!!account;
   function resumeSession() {
     connectionReady = true;
     if (token) {
@@ -251,7 +252,7 @@
       try { alreadyPrompted = localStorage.getItem(PROMPT_KEY) === '1'; } catch (_) {}
       if (!alreadyPrompted) {
         markAccountPrompted();
-        openAccount(true);
+        // The account button remains available to guests.
       }
     }
     if (overlay.style.display === 'flex') draw();
@@ -359,8 +360,14 @@
   });
 
   socket.on('quickMatchCountdown', data => {
-    if (!queueState || queueState.phase !== 'matched') return;
+    if (!queueState || queueState.phase !== 'matched' || data?.roomCode !== queueState.roomCode) return;
     queueState = { ...queueState, seconds: data && data.seconds || 0 };
+    renderQueuePanel();
+  });
+
+  socket.on('quickMatchCancelled', data => {
+    if (queueState?.phase !== 'matched' || data?.roomCode !== queueState.roomCode) return;
+    queueState = null;
     renderQueuePanel();
   });
 

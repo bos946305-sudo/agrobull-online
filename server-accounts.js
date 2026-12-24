@@ -557,7 +557,9 @@ module.exports = function attachAccounts(io, ctx = {}) {
           uniqueHumanParticipants.find(item => item.playerId === winnerId);
 
         let rated = false;
-        let note = allRated ? '' : 'Матч без рейтинга: нужны аккаунты у всех игроков и не должно быть ботов.';
+        let note = allRated ? '' : mode === 'cards' && room.casualCardMode
+          ? 'Матч без рейтинга. Для рейтинговой игры в карты выберите классику.'
+          : 'Матч без рейтинга: нужны аккаунты у всех игроков и не должно быть ботов.';
         if (allRated && winnerAccount && MODES.includes(mode)) {
           const d0 = new Date().toISOString().slice(0, 10);
           let capped = false;

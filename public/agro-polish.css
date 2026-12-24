@@ -70,13 +70,16 @@ html.agro-3d-unavailable #agroTableFallback{display:grid;place-items:center}
 .agro-fallback-seats{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
 .agro-fallback-seat{padding:5px 8px;background:#19392fc9;border:1px solid #9bcdb67a;border-radius:8px;font-size:10px;max-width:100%;overflow-wrap:anywhere}
 .agro-fallback-seat.active{border-color:#f3ce78;color:#f3ce78}
-#agro3dInitError{position:fixed;z-index:30;bottom:5px;left:5px;max-width:40vw;color:#f0dab0;background:#17332de6;border:1px solid #769989;border-radius:7px;padding:5px 8px;font-size:10px;pointer-events:none}
+#agro3dInitError{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:center;margin:4px auto 0;color:#f0dab0;font-size:10px;line-height:1.2}
+#agro3dInitError>span{overflow-wrap:anywhere}
+#agro3dInitError button{pointer-events:auto;font-size:10px;min-height:30px}
+html.agro-3d-unavailable body.agro-game-active #lastCards[data-last-play]{opacity:1;visibility:visible;transform:translate3d(0,0,0);transition:none;backdrop-filter:none}
 body #centerinfo{top:76px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(420px,44vw);text-align:center}
 body #centerinfo .glass{background:#172724ef;backdrop-filter:none;-webkit-backdrop-filter:none}
 #agroBluffReveal:not([hidden]){display:grid;gap:3px;text-align:center;overflow-wrap:anywhere;color:#f8ecd0}
 #agroBluffReveal strong{font-size:10px;letter-spacing:.1em;color:#f1c77d}
 #agroBluffReveal b{font-size:clamp(14px,2vw,20px);line-height:1.18;color:#ffe1a5}
-#agroBluffReveal>span{font-size:10px;line-height:1.25}
+#agroBluffReveal>span{font-size:clamp(12px,2.7vw,14px);line-height:1.25;color:#ffe9c3}
 .agro-verdict-cards{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 .agro-verdict-cards span{background:#f0e1c0;color:#28694c;border-radius:5px;padding:2px 6px;font-size:12px}
 .agro-verdict-cards .bad{color:#bc342e}
@@ -92,7 +95,7 @@ body[data-agro-hand-mode="inspect"] #hand .playingcard{box-shadow:0 4px 10px #12
 .characterPreview [data-preview-status="unavailable"] .agro-preview-surface{visibility:hidden}
 .characterPreview [data-preview-status="unavailable"]{background:radial-gradient(ellipse at 50% 22%,#697e73,#294a42 53%,#172b29 85%)}
 .characterPreview [data-preview-status="unavailable"]::before{content:attr(data-fallback-label);position:absolute;inset:auto 3% 8%;display:grid;place-items:center;background:#102520d9;border-radius:7px;padding:4px;text-align:center;color:#f8e3b4;font-size:clamp(11px,2vw,17px);font-weight:700;white-space:pre-line}
-@media(max-height:480px) and (orientation:landscape){#agroHandControls button{min-height:28px;padding:4px 7px}#agroBluffReveal>span{font-size:9px}}
+@media(max-height:480px) and (orientation:landscape){#agroHandControls button{min-height:28px;padding:4px 7px}#agroBluffReveal>span{font-size:11px}}
 
 #agroHandControls[hidden],#agroDeckIntro[hidden],#agroBluffReveal[hidden]{display:none!important}
 
